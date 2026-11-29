@@ -80,7 +80,7 @@ def verify(path):
             for source in (ROOT / 'src' / source_set / 'java').rglob('*.java'):
                 if source_set == 'main':
                     assert 'net.minecraft.client.' not in source.read_text(), f'Client import in common code: {source}'
-                keys = re.findall(r'"((?:message|ui|admin|city|map|chat|citizen|relocation|territory|warfare|diplomacy|heraldry|economy)\.regnum-nations\.[a-z0-9_.]+)"', source.read_text())
+                keys = re.findall(r'"((?:message|ui|admin|city|map|chat|citizen|relocation|territory|warfare|diplomacy|heraldry|economy|governance)\.regnum-nations\.[a-z0-9_.]+)"', source.read_text())
                 for key in keys:
                     if not key.endswith('.'):
                         assert key in languages[0], f'Missing translation in {source}: {key}'

@@ -16,6 +16,7 @@ public final class CommandHelp {
             case 1 -> {
                 result.append(ChatUi.section(Component.translatable("chat.regnum-nations.help.realm")));
                 entry(result, "menu", "menu", false);
+                entry(result, "government", "government", false);
                 entry(result, "kingdom", "kingdom", false);
                 entry(result, "city", "city", false);
                 entry(result, "found ", "found", true);

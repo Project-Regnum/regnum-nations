@@ -23,7 +23,9 @@ public final class KingdomPermissions {
         if (permission.name().startsWith("ECONOMY_")) return data.economyAllows(
                 dev.sakhno.regnum.nations.api.v1.EntityRef.kingdom(kingdom), player,
                 dev.sakhno.regnum.nations.api.v1.EconomyPermission.valueOf(permission.name()));
-        return data.available()&&permissions(data.kingdomRole(kingdom,player)).contains(permission);
+        KingdomRole role = data.kingdomRole(kingdom,player);
+        return data.available() && role != null && (permissions(role).contains(permission)
+                || data.governance.grants(false,kingdom,player,permission.name()));
     }
     public static boolean canAssign(KingdomRole actor, KingdomRole target, KingdomRole assigned) {
         return actor != null && target != null && assigned != null && assigned != KingdomRole.RULER

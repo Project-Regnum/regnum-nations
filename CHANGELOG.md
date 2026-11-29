@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 — Governance
+
+- Add monarchies, republic elections, council motions, constitutional reforms and confirmed administrative recovery.
+- Add scoped custom offices, municipal leadership transfer and the EN/UA governance folio.
+- Migrate existing realms to monarchy in schema 11 and preserve the Economy v1 contract. Economy requires separate artifact approval.
+
 ## 0.8.5 — Integration, migration and stability
 
 - Integrate PR #15 territory protection (`a87f62f`), #14 kingdom administration

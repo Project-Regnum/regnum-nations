@@ -11,13 +11,18 @@ public record Kingdom(UUID id, KingdomName name, UUID founderId, ResourceKey<Lev
 	public Kingdom {
 		capitalPos = capitalPos.immutable();
 		java.util.Objects.requireNonNull(rulerId, "Kingdom requires a ruler");
-		if (!PoliticalColors.valid(color) || !government.equals("unspecified")) throw new IllegalArgumentException("Invalid kingdom politics");
+		if ("unspecified".equals(government)) government = "monarchy";
+		if (!PoliticalColors.valid(color) || !java.util.Set.of("monarchy","republic","council").contains(government)) throw new IllegalArgumentException("Invalid kingdom politics");
 	}
 
     /** Older records and founding callers start with the historical founder as ruler. */
     public Kingdom(UUID id, KingdomName name, UUID founderId, ResourceKey<Level> dimension,
             BlockPos pos, UUID obelisk, long createdAt, CapitalStatus status, UUID city, int color, String government) {
         this(id,name,founderId,dimension,pos,obelisk,createdAt,status,city,color,government,founderId);
+    }
+
+    Kingdom withGovernment(String form) {
+        return new Kingdom(id,name,founderId,dimension,capitalPos,capitalObeliskId,createdAt,capitalStatus,capitalSettlementId,color,form,rulerId);
     }
 
     public Kingdom withRuler(UUID ruler) {

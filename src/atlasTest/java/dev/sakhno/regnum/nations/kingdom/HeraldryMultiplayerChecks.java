@@ -111,9 +111,56 @@ public final class HeraldryMultiplayerChecks implements ClientModInitializer {
             case 8 -> {
                 if (!exists("reconnected",2)) return;
                 require(HeraldryClient.arms(REALM).equals(HeraldryHardeningChecks.design(500)),"Both independent clients converge after reconnect");
+                if (actor==1) {
+                    var colleague=UUID.nameUUIDFromBytes("OfflinePlayer:AuditTwo".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    mc.getConnection().sendCommand("regnum government "+REALM+" council "+colleague);
+                    stage=11;
+                } else stage=12;
+            }
+            case 11 -> {
+                var page=governance(mc); if(page==null) return;
+                var confirm=page.rows().stream().filter(r -> r.command().contains(" confirm ")).findFirst();
+                if(confirm.isEmpty()) return;
+                mc.getConnection().sendCommand(confirm.get().command()); mc.setScreen(null);
+                mc.getConnection().sendCommand("regnum government "+REALM+" ballot"); stage=13;
+            }
+            case 13 -> {
+                var page=governance(mc); if(page==null || page.rows().stream().noneMatch(r -> r.command().endsWith("propose "))) return;
+                mark("council"); stage=14;
+            }
+            case 12 -> {
+                if(!exists("council",1)) return;
+                mc.getConnection().sendCommand("regnum government "+REALM+" propose elect_chair "+mc.player.getUUID());
+                stage=15;
+            }
+            case 14 -> {
+                if(!exists("approved",2)) return;
+                mc.setScreen(null); mc.getConnection().sendCommand("regnum government "+REALM+" ballot"); stage=15;
+            }
+            case 15 -> {
+                var page=governance(mc); if(page==null) return;
+                var approve=page.rows().stream().filter(r -> r.command().contains(" approve ")).findFirst(); if(approve.isEmpty()) return;
+                mc.getConnection().sendCommand(approve.get().command()); mc.setScreen(null);
+                stage=16;
+            }
+            case 16 -> {
+                if(governance(mc)==null) return;
+                mark("approved"); stage=17;
+            }
+            case 17 -> {
+                if(!exists("approved",1)) return;
+                mc.setScreen(null); mc.getConnection().sendCommand("regnum government "+REALM+" overview"); stage=18;
+            }
+            case 18 -> {
+                var page=governance(mc); if(page==null) return;
+                require(page.rows().stream().anyMatch(r -> r.label().getString().contains("AuditTwo")),"Both clients observe the elected council chair");
                 mark("passed"); RegnumNations.LOGGER.info("MULTIPLAYER AUDIT PASSED actor {}",actor); stage=9; mc.stop();
             }
         }
+    }
+    private dev.sakhno.regnum.nations.networking.GovernancePage governance(Minecraft mc) throws Exception {
+        return mc.screen instanceof dev.sakhno.regnum.nations.client.ui.GovernanceScreen
+                ? (dev.sakhno.regnum.nations.networking.GovernancePage)get(mc.screen,"page") : null;
     }
     private void connect(Minecraft mc) {
         String address="127.0.0.1:25590";

@@ -104,7 +104,7 @@ def main():
         else: raise AssertionError('Two-client verification timed out; see '+str(output))
         for client in clients: assert client.wait(timeout=30)==0, 'Client Gradle run failed'
         send('save-all flush'); send('stop'); assert server.wait(timeout=60)==0, 'Server failed to shut down'
-        (output/'passed.json').write_text(json.dumps({'clients':2,'runtime':'Java 21','kingdoms':129,'server':str(directory),'coverage':['multi-batch login','concurrent stale save','two-client convergence','dimension change','real disconnect cache cleanup','reconnect']},indent=2)+'\n')
+        (output/'passed.json').write_text(json.dumps({'clients':2,'runtime':'Java 21','kingdoms':129,'server':str(directory),'coverage':['multi-batch login','concurrent stale save','two-client convergence','dimension change','real disconnect cache cleanup','reconnect','confirmed council founding','two-seat chair election']},indent=2)+'\n')
         print('PASS two independent offline loopback clients; remote latency and human gameplay remain manual.',flush=True)
     finally:
         for process in clients+[server]:

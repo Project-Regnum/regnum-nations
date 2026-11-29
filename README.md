@@ -1,5 +1,7 @@
 # Regnum Nations
 
+[Governments, elections, councils and city administration](docs/governance.md)
+
 The nations and territorial management module of **Project Regnum**, a multiplayer
 Fabric mod for Minecraft 1.21.1. Previously named Project Reigns. The first functional slice is
 the Kingdom Obelisk: a placeable capital with a persistent server UUID and explicit,

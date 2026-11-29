@@ -37,10 +37,16 @@ public final class IntegrationLayoutChecks implements ClientModInitializer {
                     if (++captureTicks<10) return;
                     Files.createDirectories(Path.of("checks/phase-b"));
                     try (var pixels=net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-                        pixels.writeToFile(Path.of("checks/phase-b/"+(stage==2?"sections":"confirmation")+".png"));
+                        pixels.writeToFile(Path.of("checks/phase-b/"+(stage==2?"sections":stage==3?"confirmation":"governance-"+mc.getLanguageManager().getSelected())+".png"));
                     }
                     if (stage==2) { stage=3; captureTicks=0; mc.setScreen(new NationsConfirmationScreen(new TitleScreen(),Component.literal("Confirmation"),Component.literal("Long consequence and target. ".repeat(100)),true,() -> {})); }
-                    else mc.stop();
+                    else if (stage<5) {
+                        stage++; captureTicks=0;
+                        String language=stage==4?"en_us":"uk_ua";
+                        mc.getLanguageManager().setSelected(language); mc.options.languageCode=language;
+                        mc.reloadResourcePacks();
+                        mc.setScreen(governanceBallot());
+                    } else mc.stop();
                     return;
                 }
                 if (!(mc.screen instanceof TitleScreen)) return;
@@ -63,9 +69,17 @@ public final class IntegrationLayoutChecks implements ClientModInitializer {
             }
         });
     }
+    private static GovernanceScreen governanceBallot() {
+        return new GovernanceScreen(new GovernancePage(Component.translatable("governance.regnum-nations.entry",
+                "Regnum",Component.translatable("governance.regnum-nations.ballot")),List.of(
+                new GovernancePage.Row(Component.translatable("governance.regnum-nations.stage",Component.translatable("governance.regnum-nations.voting"),13822),""),
+                new GovernancePage.Row(Component.translatable("governance.regnum-nations.vote_for","Olena"),"regnum government "+REALM+" vote "+TOKEN+" "+TARGET),
+                new GovernancePage.Row(Component.translatable("governance.regnum-nations.history"),"regnum government "+REALM+" history"))));
+    }
     private void checkLocale(Minecraft mc) throws Exception {
         for (int[] size:List.of(new int[]{320,240},new int[]{640,360},new int[]{1100,760})) {
             checkExtras(mc,size);
+            check(mc,governanceBallot(),size,false);
             for (boolean manager:List.of(false,true)) {
                 var parent=parent(manager); check(mc,parent,size,false);
                 var city=new KingdomManagementScreen(snapshot(manager,KingdomManagementPayloads.OPEN_CITY_MENU));check(mc,city,size,false);

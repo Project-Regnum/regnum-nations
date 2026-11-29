@@ -78,7 +78,7 @@ public final class KingdomAdministrationView {
                     KingdomRole target=data.kingdomRole(realm,member); List<Action> actions=new ArrayList<>();
                     for (KingdomRole assigned:List.of(KingdomRole.MEMBER,KingdomRole.OFFICER,KingdomRole.CHANCELLOR))
                         if (assigned!=target&&KingdomPermissions.canAssign(role,target,assigned)) actions.add(Action.valueOf(assigned.name()));
-                    if (role==KingdomRole.RULER&&!actor.getUUID().equals(member)) actions.add(Action.PREPARE_TRANSFER);
+                    if (data.governance.form(realm)==Governance.Form.MONARCHY&&role==KingdomRole.RULER&&!actor.getUUID().equals(member)) actions.add(Action.PREPARE_TRANSFER);
                     var online=actor.serverLevel().getServer().getPlayerList().getPlayer(member);
                     String name=online==null?"":online.getGameProfile().getName();
                     var cache=actor.serverLevel().getServer().getProfileCache();

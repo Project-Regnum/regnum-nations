@@ -141,3 +141,12 @@ Build output, IDE files, and development runtime data are excluded by `.gitignor
 CC0-1.0; see [LICENSE](LICENSE).
 
 See [Heraldry and royal banners (v0.9.0)](docs/heraldry-royal-banners.md) for the editor, crafting/sealing, migration and multiplayer rules.
+
+## Core consolidation
+
+Regnum Nations 0.13.0 keeps city and kingdom governance, citizenship, territory,
+diplomacy, heraldry, warfare and the Nations API v1 for Economy. The political
+atlas continues to show cities and claims. Its legacy dungeon channels now
+return empty marker lists. Sites previously reserved by World dungeons follow
+ordinary Nations territory rules. Install matching server and client builds and
+keep the legacy registry IDs, world data and command aliases when upgrading.

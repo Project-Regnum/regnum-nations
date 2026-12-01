@@ -86,30 +86,12 @@ public final class PoliticalMapServer {
             ServerPlayNetworking.send(player, new Snapshot(request.sequence(), dimension.location(), center.x, center.z, radius, status, List.copyOf(cells)));
             if (ServerPlayNetworking.canSend(player, AtlasPayloads.Markers.TYPE))
                 ServerPlayNetworking.send(player, new AtlasPayloads.Markers(request.sequence(), dimension.location(), markers));
-            try {
-                if (ServerPlayNetworking.canSend(player, AtlasPayloads.DungeonMarkers.TYPE)) {
-                    for (var batch : dungeonBatches(DungeonTerritories.snapshot(context.server()), dimension.location(), request.sequence())) {
-                        ServerPlayNetworking.send(player, batch);
-                    }
-                } else if (ServerPlayNetworking.canSend(player, AtlasPayloads.Dungeons.TYPE)) {
-                    // Preserve the first version of the atlas extension for older clients.
-                    var legacyMarkers = new ArrayList<CompoundTag>();
-                    for (var raw : DungeonTerritories.snapshot(context.server())) {
-                        var marker = (CompoundTag) raw;
-                        if (!marker.getString("Dimension").equals(dimension.location().toString())
-                                || Math.abs((marker.getInt("X") >> 4) - center.x) > radius + 3
-                                || Math.abs((marker.getInt("Z") >> 4) - center.z) > radius + 3) continue;
-                        var entry = new CompoundTag();
-                        for (String key : List.of("Id", "Type", "Name", "Tier", "PartySize", "X", "Y", "Z", "Level", "Defeated")) {
-                            entry.put(key, marker.get(key).copy());
-                        }
-                        legacyMarkers.add(entry);
-                        if (legacyMarkers.size() == 128) break;
-                    }
-                    ServerPlayNetworking.send(player, new AtlasPayloads.Dungeons(dimension.location(), legacyMarkers));
-                }
-            } catch (IllegalStateException error) {
-                RegnumNations.LOGGER.warn("Could not read World dungeon markers for the political atlas", error);
+            // Keep the wire format and clear any markers cached by older clients.
+            if (ServerPlayNetworking.canSend(player, AtlasPayloads.DungeonMarkers.TYPE)) {
+                ServerPlayNetworking.send(player,
+                    new AtlasPayloads.DungeonMarkers(request.sequence(), dimension.location(), true, List.of()));
+            } else if (ServerPlayNetworking.canSend(player, AtlasPayloads.Dungeons.TYPE)) {
+                ServerPlayNetworking.send(player, new AtlasPayloads.Dungeons(dimension.location(), List.of()));
             }
         });
     }
@@ -131,16 +113,6 @@ public final class PoliticalMapServer {
             start = end;
         } while (start < markers.size());
         return batches;
-    }
-
-    /** World calls this on the server thread after changing the registered map data. */
-    public static void dungeonsChanged(ServerLevel world) {
-        var payload = new AtlasPayloads.DungeonChange(world.dimension().location());
-        for (var player : world.players()) {
-            if (ServerPlayNetworking.canSend(player, AtlasPayloads.DungeonChange.TYPE)) {
-                ServerPlayNetworking.send(player, payload);
-            }
-        }
     }
 
 }

@@ -18,9 +18,8 @@ import net.minecraft.server.packs.resources.ResourceManager;
 /** One deterministic compositor for shield and cloth representations. Cached GPU textures never touch disk. */
 public final class HeraldryTextures implements SimpleSynchronousResourceReloadListener {
     public static final HeraldryTextures INSTANCE=new HeraldryTextures();
-    private static final int WIDTH=256,HEIGHT=320,CLOTH_HEIGHT=384,SAMPLES=2,MAX_TEXTURES=256;
-    // Native pixels and GPU storage are each bounded to 48 MiB, even during live editing.
-    private static final long MAX_BYTES=48L*1024*1024;
+    private static final int WIDTH=256,HEIGHT=320,CLOTH_HEIGHT=384,SAMPLES=2,MAX_TEXTURES=160;
+    // Even 160 full cloth mip chains fit in 80 MiB on the GPU (60 MiB of base pixels on the CPU).
     private record Transform(double xx,double xy,double yx,double yy,double tx,double ty) {
         static Transform shield(boolean cloth) {
             return cloth?new Transform(.84,0,0,.70,8,8):new Transform(1,0,0,1,0,0);
@@ -69,7 +68,6 @@ public final class HeraldryTextures implements SimpleSynchronousResourceReloadLi
     }
     private record Key(Heraldry arms,boolean cloth) { }
     private final Map<String,Shape> shapes=new HashMap<>();
-    private record Cached(ResourceLocation id,int bytes) { }
     private static final class HeraldryTexture extends DynamicTexture {
         private final boolean cloth;
         HeraldryTexture(NativeImage pixels,boolean cloth) {
@@ -92,9 +90,8 @@ public final class HeraldryTextures implements SimpleSynchronousResourceReloadLi
             super.setFilter(false,cloth);
         }
     }
-    private final LinkedHashMap<Key,Cached> cache=new LinkedHashMap<>(16,.75f,true);
+    private final LinkedHashMap<Key,ResourceLocation> cache=new LinkedHashMap<>(16,.75f,true);
     private final Deque<ResourceLocation> freeSlots=new ArrayDeque<>();
-    private long cachedBytes;
     private int nextSlot;
     private HeraldryTextures() { }
     @Override public ResourceLocation getFabricId() { return RegnumNations.id("heraldry_textures"); }
@@ -119,28 +116,24 @@ public final class HeraldryTextures implements SimpleSynchronousResourceReloadLi
     }
     public void clear() {
         var manager=Minecraft.getInstance().getTextureManager();
-        cache.values().forEach(entry -> manager.release(entry.id)); cache.clear();
-        freeSlots.clear(); cachedBytes=0; nextSlot=0;
+        cache.values().forEach(manager::release); cache.clear();
+        freeSlots.clear(); nextSlot=0;
     }
     public ResourceLocation texture(Heraldry arms,boolean cloth) {
-        var key=new Key(arms,cloth); var cached=cache.get(key); if (cached!=null) return cached.id;
-        int bytes=WIDTH*(cloth?CLOTH_HEIGHT:HEIGHT)*4*(cloth?341:256)/256;
+        var key=new Key(arms,cloth); var cached=cache.get(key); if (cached!=null) return cached;
         var client=Minecraft.getInstance();
-        if (cache.size()>=MAX_TEXTURES||cachedBytes+bytes>MAX_BYTES) {
+        if (cache.size()>=MAX_TEXTURES) {
             // Submit pending vertices before a bounded texture/RenderType slot is reused.
             client.renderBuffers().bufferSource().endBatch();
             client.renderBuffers().outlineBufferSource().endOutlineBatch();
-            var iterator=cache.entrySet().iterator();
-            while (cache.size()>=MAX_TEXTURES||cachedBytes+bytes>MAX_BYTES) {
-                var old=iterator.next().getValue();
-                client.getTextureManager().release(old.id); freeSlots.addLast(old.id);
-                cachedBytes-=old.bytes; iterator.remove();
-            }
+            var old=cache.pollFirstEntry().getValue();
+            client.getTextureManager().release(old);
+            freeSlots.addLast(old);
         }
         ResourceLocation id=freeSlots.isEmpty()?RegnumNations.id("heraldry/cache/"+nextSlot++):freeSlots.removeFirst();
         var pixels=raster(arms,cloth); var texture=new HeraldryTexture(pixels,cloth);
         // Supersampled silhouettes with crisp magnification and mipmapped cloth minification.
-        client.getTextureManager().register(id,texture); cache.put(key,new Cached(id,bytes)); cachedBytes+=bytes;
+        client.getTextureManager().register(id,texture); cache.put(key,id);
         return id;
     }
     /** The caller owns the returned image. Rasterization occurs only on a design/cache miss. */

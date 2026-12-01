@@ -1,5 +1,7 @@
 # Regnum Nations
 
+[Governments, elections, councils and city administration](docs/governance.md)
+
 The nations and territorial management module of **Project Regnum**, a multiplayer
 Fabric mod for Minecraft 1.21.1. Previously named Project Reigns. The first functional slice is
 the Kingdom Obelisk: a placeable capital with a persistent server UUID and explicit,
@@ -36,7 +38,7 @@ Rulers and chancellors manage diplomacy; alliances grant no city/building rights
 Schema 7 reads schemas 1–5 and both independently developed schema-6 formats.
 Back up the complete world/config before upgrading; downgrade requires that backup.
 See the [integration audit, compatibility limits, verification and multiplayer checklist](docs/integration-audit-v0.8.5.md).
-Configurable role permissions, economy and warfare remain unimplemented.
+For current Economy integration and warfare, see the Core consolidation section below.
 
 See [UI design system, Living Atlas reference and screenshot steps](docs/ui-design-system.md).
 
@@ -68,7 +70,7 @@ binding stay compatible. `/regnum` is canonical; `/regnum help` opens paginated 
 `/nations` and `/reigns` remain compatibility redirects for scripts and saved command
 blocks. Presentation assets and Java packages use the Regnum Nations name.
 See the [migration contract and upgrade steps](docs/rename-migration.md) before
-upgrading a player world. Build output is `build/libs/regnum-nations-0.8.5.jar`.
+upgrading a player world. Build output is `build/libs/regnum-nations-0.13.0.jar`.
 
 See [chat components, commands, verification and changed files](docs/chat-ui-overhaul.md)
 for the canonical command and chat UI update.
@@ -139,3 +141,12 @@ Build output, IDE files, and development runtime data are excluded by `.gitignor
 CC0-1.0; see [LICENSE](LICENSE).
 
 See [Heraldry and royal banners (v0.9.0)](docs/heraldry-royal-banners.md) for the editor, crafting/sealing, migration and multiplayer rules.
+
+## Core consolidation
+
+Regnum Nations 0.13.0 keeps city and kingdom governance, citizenship, territory,
+diplomacy, heraldry, warfare and the Nations API v1 for Economy. The political
+atlas continues to show cities and claims. Its legacy dungeon channels now
+return empty marker lists. Sites previously reserved by World dungeons follow
+ordinary Nations territory rules. Install matching server and client builds and
+keep the legacy registry IDs, world data and command aliases when upgrading.

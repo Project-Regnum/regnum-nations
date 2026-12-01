@@ -28,6 +28,6 @@ public final class CityPermissions {
                 dev.sakhno.regnum.nations.api.v1.EntityRef.city(city.id()), player,
                 dev.sakhno.regnum.nations.api.v1.EconomyPermission.valueOf(permission.name()));
         CityRole role = data.role(city.id(), player);
-        return role != null && permissions(role).contains(permission);
+        return role != null && (permissions(role).contains(permission) || data.governance.grants(true,city.id(),player,permission.name()));
     }
 }

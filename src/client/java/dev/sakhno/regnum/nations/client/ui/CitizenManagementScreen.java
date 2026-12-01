@@ -107,6 +107,9 @@ public final class CitizenManagementScreen extends RoyalScreen {
         int pagerY=bounds.footerY()-CONTROL-GAP;
         if (showList&&confirmation==null) control(bounds.left(),pagerY,54,message("previous"),() -> turn(-1),() -> !busy()&&confirmation==null&&(offset>0||page>0));
         if (showList&&confirmation==null) control(bounds.left()+listWidth-54,pagerY,54,message("next"),() -> turn(1),() -> !busy()&&confirmation==null&&state!=null&&(offset+visible<state.entries().size()||(page+1)*PAGE_SIZE<state.matches()));
+        if (confirmation==null && state!=null && state.city()!=null) control(bounds.left()+74,bounds.footerY(),
+                bounds.contentWidth()-158,Component.translatable("governance.regnum-nations.municipal"),
+                () -> minecraft.getConnection().sendCommand("regnum government "+state.city()+" municipal"),() -> !busy());
         if (confirmation==null) control(bounds.left(),bounds.footerY(),70,text("back"),this::onClose,() -> true);
         if (confirmation==null) control(bounds.right()-76,bounds.footerY(),76,text("refresh"),this::read,() -> !busy()&&confirmation==null);
         availability.forEach(Runnable::run);

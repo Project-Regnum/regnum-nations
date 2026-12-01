@@ -16,7 +16,8 @@ public final class KingdomCommands {
 	private KingdomCommands() { }
 
 	public static void initialize() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> register(dispatcher));
+		GovernanceCommands.initialize();
+        CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> register(dispatcher));
 	}
 
 	static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -52,7 +53,8 @@ public final class KingdomCommands {
 								ChatUi.confirm(source, () -> ChatUi.text("city.regnum-nations.joined"),false); return 1;
 							} catch (FoundingException e) { return fail(source,e); }
 						})))
-						.then(WarfareCommands.commands())
+						.then(GovernanceCommands.commands())
+                        .then(WarfareCommands.commands())
                         .then(ObeliskRelocationCommands.commands())
                         .then(CitizenshipCommands.commands())
 						.then(KingdomAdminCommands.commands())

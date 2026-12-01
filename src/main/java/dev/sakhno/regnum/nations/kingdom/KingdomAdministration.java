@@ -40,7 +40,7 @@ public final class KingdomAdministration {
     /** Confirmation is issued/consumed by the snapshot adapter, bound to actor, ruler, target and session. */
     void transfer(ServerPlayer actor,UUID kingdom,UUID target) throws FoundingException {
         authorized(actor,kingdom,MANAGE_KINGDOM_ROLES);
-        if (data.kingdomRole(kingdom,actor.getUUID())!=KingdomRole.RULER) throw new FoundingException(KINGDOM_ROLE_FORBIDDEN);
+        if (data.governance.form(kingdom) != Governance.Form.MONARCHY || data.kingdomRole(kingdom,actor.getUUID())!=KingdomRole.RULER) throw new FoundingException(KINGDOM_ROLE_FORBIDDEN);
         data.transferRuler(kingdom,target);
     }
     public KingdomSavedData.CityInvitation inviteCity(ServerPlayer actor,UUID kingdom,UUID cityId) throws FoundingException {

@@ -16,6 +16,8 @@ import org.lwjgl.glfw.GLFW;
 
 public class RegnumNationsClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
+        ClientPlayNetworking.registerGlobalReceiver(dev.sakhno.regnum.nations.networking.GovernancePage.TYPE,(page,context) ->
+                context.client().setScreen(new dev.sakhno.regnum.nations.client.ui.GovernanceScreen(page,context.client().screen)));
         dev.sakhno.regnum.nations.api.client.v1.EconomyUi.initialize();
         ObeliskRenderer.initialize();
         dev.sakhno.regnum.nations.client.heraldry.HeraldryClient.initialize();

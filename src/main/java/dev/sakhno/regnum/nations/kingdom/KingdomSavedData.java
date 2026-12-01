@@ -60,6 +60,11 @@ public final class KingdomSavedData extends SavedData {
         Kingdom state=byId(kingdom);
         if (state==null||player==null) return null;
         if (state.rulerId().equals(player)) return KingdomRole.RULER;
+        Membership citizenship=citizens.get(player);
+        if (citizenship!=null) {
+            var city=settlement(citizenship.city());
+            return city!=null && kingdom.equals(city.sovereign()) ? governmentRoles.getOrDefault(kingdom,Map.of()).getOrDefault(player,KingdomRole.MEMBER) : null;
+        }
         boolean member=settlements.values().stream().anyMatch(city -> kingdom.equals(city.sovereign())&&isCitizen(city.id(),player));
         return member?governmentRoles.getOrDefault(kingdom,Map.of()).getOrDefault(player,KingdomRole.MEMBER):null;
     }
@@ -81,18 +86,26 @@ public final class KingdomSavedData extends SavedData {
         pruneInvitations(); setDirty(); politicalChanged();
         roleChanged(EntityRef.kingdom(kingdom), player, before.name(), role.name());
     }
+    void recordForm(UUID id, Governance.Form form) {
+        kingdoms.put(id,byId(id).withGovernment(form.name().toLowerCase(Locale.ROOT)));
+        setDirty();
+    }
     void transferRuler(UUID kingdom,UUID target) throws FoundingException {
+        installRuler(kingdom,target,false);
+    }
+    void installRuler(UUID kingdom, UUID target, boolean recovery) throws FoundingException {
         requireAvailable(); Kingdom state=byId(kingdom);
-        if (state==null||kingdomRole(kingdom,target)==null||state.rulerId().equals(target)) throw new FoundingException(KINGDOM_ROLE_FORBIDDEN);
-        var targetRole = kingdomRole(kingdom, target).name();
+        if (state==null || target==null || (kingdomRole(kingdom,target)==null && !recovery) || state.rulerId().equals(target)) throw new FoundingException(KINGDOM_ROLE_FORBIDDEN);
+        var targetRole = kingdomRole(kingdom, target);
         kingdoms.put(kingdom,state.withRuler(target));
+        governance.succession(kingdom,state.rulerId(),target);
         Map<UUID,KingdomRole> roles=governmentRoles.computeIfAbsent(kingdom,key -> new HashMap<>());
         roles.remove(target);
         // The previous ruler remains an administrator only while still a city participant.
-        if (kingdomRole(kingdom,state.rulerId())!=null) roles.put(state.rulerId(),KingdomRole.CHANCELLOR);
-        pruneInvitations(); setDirty(); politicalChanged();
+        if (governance.form(kingdom) == Governance.Form.MONARCHY && kingdomRole(kingdom,state.rulerId())!=null) roles.put(state.rulerId(),KingdomRole.CHANCELLOR);
+        governance.prune(); pruneInvitations(); setDirty(); politicalChanged();
         entityChanged(KINGDOM_LEADERSHIP_TRANSFERRED, PoliticalSnapshots.of(state), PoliticalSnapshots.of(byId(kingdom)));
-        roleChanged(EntityRef.kingdom(kingdom), target, targetRole, "RULER");
+        roleChanged(EntityRef.kingdom(kingdom), target, targetRole==null?null:targetRole.name(), "RULER");
         var previousRole = kingdomRole(kingdom, state.rulerId());
         roleChanged(EntityRef.kingdom(kingdom), state.rulerId(), "RULER", previousRole == null ? null : previousRole.name());
     }
@@ -102,6 +115,11 @@ public final class KingdomSavedData extends SavedData {
         cityInvitations.put(invitation.id(),invitation); setDirty(); politicalChanged();
     }
     void removeCityInvitation(UUID id) { if (cityInvitations.remove(id)!=null) { setDirty(); politicalChanged(); } }
+    void stateOfficesChanged() {
+        pruneInvitations();
+        setDirty();
+        politicalChanged();
+    }
     private void pruneInvitations() {
         boolean changed=cityInvitations.values().removeIf(i -> byId(i.kingdom())==null||settlement(i.city())==null
                 ||settlement(i.city()).sovereign()!=null||!canInviteCity(i.kingdom(),i.inviter()));
@@ -114,6 +132,7 @@ public final class KingdomSavedData extends SavedData {
                 && economyPermissions(scope, economyRole(scope, inviter)).containsAll(economyPermissions(scope, KingdomRole.MEMBER.name()));
     }
     private void pruneGovernment() {
+        governance.prune();
         governmentRoles.entrySet().removeIf(e -> !kingdoms.containsKey(e.getKey()));
         governmentRoles.forEach((kingdom,roles) -> roles.entrySet().removeIf(entry -> {
             if (kingdomRole(kingdom, entry.getKey()) != null) return false;
@@ -221,6 +240,7 @@ public final class KingdomSavedData extends SavedData {
         changes.forEach(lifecycle);
     }
     final DiplomacyData diplomacy=new DiplomacyData();
+    final Governance governance = new Governance(this);
     final WarfareData warfare=new WarfareData();
     /** Freeze destructive administration until the exact objective is explicitly resolved.
      * Unknown warfare formats cannot prove that a city is safe to change. */
@@ -380,8 +400,6 @@ public final class KingdomSavedData extends SavedData {
         }
         setDirty();
     }
-    java.util.function.Predicate<ClaimPos> dungeonReservation = p -> false;
-    private boolean dungeonReserved(ClaimPos pos) { return dungeonReservation.test(pos); }
     public UUID claimOwner(ClaimPos pos) { return claims.get(pos); }
     public List<ClaimPos> settlementClaims(UUID id) { return List.copyOf(claimsByCity.getOrDefault(id,Set.of())); }
     public long settlementClaimCount(UUID id) { return claimsByCity.getOrDefault(id,Set.of()).size(); }
@@ -413,7 +431,7 @@ public final class KingdomSavedData extends SavedData {
         if (citizens.containsKey(kingdom.founderId())) throw new FoundingException(ALREADY_CITIZEN);
         if (entityIdUsed(kingdom.id())||!kingdom.capitalSettlementId().equals(kingdom.id())||kingdom.id().equals(kingdom.capitalObeliskId())) throw new IllegalArgumentException("Duplicate identity");
         ClaimPos capital=ClaimPos.at(kingdom.dimension(),kingdom.capitalPos());
-        if (dungeonReserved(capital)||claims.containsKey(capital)||isCapital(capital)) throw new FoundingException(TERRITORY_OCCUPIED);
+        if (claims.containsKey(capital)||isCapital(capital)) throw new FoundingException(TERRITORY_OCCUPIED);
         Settlement city=legacyCity(kingdom);
         bindAnchor.run();
         index(kingdom); settlements.put(city.id(),city); claims.put(capital,city.id()); indexClaim(capital,city.id()); setDirty(); politicalChanged();
@@ -429,7 +447,7 @@ public final class KingdomSavedData extends SavedData {
                 || anchorAt(city.dimension(),city.obeliskPos()) || usesObelisk(city.obeliskId())) throw new FoundingException(ALREADY_BOUND);
         if (city.sovereign()!=null||city.legacyAnchor()) throw new IllegalArgumentException("Native city must start independent");
         ClaimPos capital=ClaimPos.at(city.dimension(),city.obeliskPos());
-        if (dungeonReserved(capital)||claims.containsKey(capital)||isCapital(capital)) throw new FoundingException(TERRITORY_OCCUPIED);
+        if (claims.containsKey(capital)||isCapital(capital)) throw new FoundingException(TERRITORY_OCCUPIED);
         bindAnchor.run();
         settlements.put(city.id(),city); claims.put(capital,city.id()); indexClaim(capital,city.id()); setDirty(); politicalChanged();
         entityChanged(CITY_CREATED, null, PoliticalSnapshots.of(this, city));
@@ -480,12 +498,12 @@ public final class KingdomSavedData extends SavedData {
         founders.remove(current.founderId(),id);
         diplomacy.delete(id);
         kingdoms.values().stream().filter(k -> k.founderId().equals(current.founderId())).sorted(order()).findFirst().ifPresent(k -> founders.put(k.founderId(),k.id()));
+        governance.prune();
         governmentRoles.remove(id); economyPolicies.remove(EntityRef.kingdom(id)); pruneInvitations(); setDirty(); politicalChanged();
         entityChanged(KINGDOM_DISSOLVED, PoliticalSnapshots.of(current), null);
         for (var before : detached) entityChanged(CITY_LEFT_KINGDOM, before, PoliticalSnapshots.of(this, settlement(before.ref().id())));
     }
     void putClaim(ClaimPos pos,UUID city) {
-        if (dungeonReserved(pos)) throw new IllegalStateException("Neutral dungeon territory");
         if (!settlements.containsKey(city)||claims.containsKey(pos)&&!city.equals(claims.get(pos))) throw new IllegalArgumentException("Invalid claim owner or overlap");
         var before = claims.put(pos,city); indexClaim(pos,city); territoryRevisions.merge(city,1L,Long::sum); setDirty();
         politicalChanged();
@@ -590,6 +608,7 @@ public final class KingdomSavedData extends SavedData {
         if (bannerSecret!=null) tag.putByteArray("BannerSecret",bannerSecret);
         tag.put("EconomyPolicies", economyPolicies.save());
         tag.put("PoliticalClaims",politicalClaims.save());
+        tag.put("Governance", governance.save());
         KingdomSchema.retainExtensions(extensionSource,tag); return tag;
     }
     private static CompoundTag anchor(UUID id,KingdomName name,UUID founder,ResourceKey<Level> dim,BlockPos pos,UUID obelisk,long time,Kingdom.CapitalStatus status) {
@@ -713,6 +732,8 @@ public final class KingdomSavedData extends SavedData {
                     if (!e.contains("CreatedAt",Tag.TAG_LONG)||!pairs.add(invitation.kingdom()+":"+invitation.city())||data.cityInvitations.putIfAbsent(invitation.id(),invitation)!=null)
                         throw new IllegalArgumentException("Malformed/duplicate city invitation");
                 }
+                if (version >= 11 || tag.contains("Governance")) data.governance.load(tag.getCompound("Governance"));
+                else if (parsed.stream().anyMatch(state -> !state.government().equals("monarchy"))) throw new IllegalArgumentException("Missing constitution");
                 var before=data.governmentRoles.toString(); data.pruneGovernment();
                 if (!before.equals(data.governmentRoles.toString())) data.setDirty();
             }

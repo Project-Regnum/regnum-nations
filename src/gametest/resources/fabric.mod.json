@@ -6,6 +6,7 @@
   "environment": "server",
   "entrypoints": {
     "fabric-gametest": [
+      "dev.sakhno.regnum.nations.kingdom.GovernanceTests",
       "dev.sakhno.regnum.nations.block.KingdomObeliskTests",
       "dev.sakhno.regnum.nations.kingdom.KingdomFoundingTests",
       "dev.sakhno.regnum.nations.kingdom.TerritoryTests",

@@ -38,7 +38,7 @@ Rulers and chancellors manage diplomacy; alliances grant no city/building rights
 Schema 7 reads schemas 1–5 and both independently developed schema-6 formats.
 Back up the complete world/config before upgrading; downgrade requires that backup.
 See the [integration audit, compatibility limits, verification and multiplayer checklist](docs/integration-audit-v0.8.5.md).
-Configurable role permissions, economy and warfare remain unimplemented.
+For current Economy integration and warfare, see the Core consolidation section below.
 
 See [UI design system, Living Atlas reference and screenshot steps](docs/ui-design-system.md).
 
@@ -70,7 +70,7 @@ binding stay compatible. `/regnum` is canonical; `/regnum help` opens paginated 
 `/nations` and `/reigns` remain compatibility redirects for scripts and saved command
 blocks. Presentation assets and Java packages use the Regnum Nations name.
 See the [migration contract and upgrade steps](docs/rename-migration.md) before
-upgrading a player world. Build output is `build/libs/regnum-nations-0.8.5.jar`.
+upgrading a player world. Build output is `build/libs/regnum-nations-0.13.0.jar`.
 
 See [chat components, commands, verification and changed files](docs/chat-ui-overhaul.md)
 for the canonical command and chat UI update.

@@ -3,9 +3,9 @@ package dev.sakhno.regnum.nations.kingdom;
 import java.util.*;
 import net.minecraft.nbt.*;
 
-/** Additive, deterministic schema-10 normalization and lossless extension-field retention. */
+/** Additive, deterministic registry normalization and lossless extension-field retention. */
 final class KingdomSchema {
-    static final int CURRENT=11;
+    static final int CURRENT=12;
     private static final Set<String> ROOT=fields("Version Kingdoms Settlements Claims DeletedStateAnchors DeletedCityAnchors Citizens KingdomRoles CityInvitations Diplomacy BannerSecret EconomyPolicies Warfare PoliticalClaims Governance");
     private static final Map<String,Set<String>> FIELDS=Map.ofEntries(
             Map.entry("Kingdoms",fields("Id Name Founder Dimension Position Obelisk CreatedAt CapitalStatus CapitalSettlement Color Government Ruler Heraldry HeraldryRecovery")),

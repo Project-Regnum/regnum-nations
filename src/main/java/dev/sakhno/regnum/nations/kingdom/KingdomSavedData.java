@@ -65,6 +65,49 @@ public final class KingdomSavedData extends SavedData {
         Kingdom ruled=kingdoms.values().stream().filter(k -> k.rulerId().equals(player)).sorted(order()).findFirst().orElse(null);
         return ruled!=null?ruled:sovereign(citizenCity(player));
     }
+    record Polity(UUID id,KingdomName name,UUID representative,boolean independent) { }
+
+    Polity polity(UUID id) {
+        var state=byId(id);
+        if (state!=null) return new Polity(state.id(),state.name(),state.rulerId(),false);
+        var city=settlement(id);
+        return city==null||city.sovereign()!=null?null:new Polity(city.id(),city.name(),city.ownerId(),true);
+    }
+
+    Polity playerPolity(UUID player) throws FoundingException {
+        var state=playerKingdom(player);
+        if (state!=null) return polity(state.id());
+        var city=citizenCity(player);
+        return city==null?null:polity(city.id());
+    }
+
+    List<Polity> polities() {
+        return java.util.stream.Stream.concat(kingdoms.values().stream().map(Kingdom::id),
+                settlements.values().stream().filter(city -> city.sovereign()==null).map(Settlement::id)).map(this::polity).toList();
+    }
+
+    boolean polityAllows(UUID polity,UUID player,KingdomPermission permission) {
+        var side=polity(polity);
+        if (side==null||player==null) return false;
+        if (!side.independent()) return KingdomPermissions.allows(this,polity,player,permission);
+        return player.equals(side.representative())||isCitizen(polity,player)&&
+                (permission==KingdomPermission.VIEW_WARFARE||permission==KingdomPermission.VIEW_DIPLOMACY);
+    }
+
+    List<UUID> polityMembers(UUID id) {
+        var side=polity(id);
+        return side==null?List.of():side.independent()?citizens(id):kingdomMembers(id);
+    }
+
+    private boolean polityAtWar(UUID id,UUID exceptWar) {
+        return diplomacy.entries().entrySet().stream().anyMatch(e -> e.getKey().contains(id)&&e.getValue().war()!=null
+                &&!e.getValue().war().id().equals(exceptWar));
+    }
+
+    private void requirePolityPeace(UUID city) throws FoundingException {
+        if (!diplomacy.available()||polityAtWar(city,null)) throw new FoundingException(WARFARE_CONFLICT);
+    }
+
     public KingdomRole kingdomRole(UUID kingdom,UUID player) {
         Kingdom state=byId(kingdom);
         if (state==null||player==null) return null;
@@ -353,12 +396,15 @@ public final class KingdomSavedData extends SavedData {
         Settlement current=settlement(city);
         if (current==null) return;
         validateSettlementDeletion(city);
+        if (current.sovereign()==null) requirePolityPeace(city);
         var before = PoliticalSnapshots.of(this,current);
         deletedCities.put(city,new DeletedCityAnchor(current.dimension(),current.obeliskPos(),current.obeliskId()));
         citizens.values().removeIf(member -> city.equals(member.city()));
         for (ClaimPos pos:claimsByCity.getOrDefault(city,Set.of())) claims.remove(pos,city);
         claimsByCity.remove(city); territoryRevisions.remove(city);
-        settlements.remove(city); economyPolicies.remove(EntityRef.city(city)); membershipChanged(city); pruneGovernment(); setDirty(); politicalChanged();
+        settlements.remove(city);
+        if (current.sovereign()==null) diplomacy.delete(city);
+        economyPolicies.remove(EntityRef.city(city)); membershipChanged(city); pruneGovernment(); setDirty(); politicalChanged();
         entityChanged(CITY_DISSOLVED, before, null);
     }
     public Settlement cityAt(ResourceKey<Level> dimension,BlockPos pos) {
@@ -469,27 +515,32 @@ public final class KingdomSavedData extends SavedData {
         if (!city.dimension().equals(kingdom.dimension())||cityAnchorConflict(city)
                 ||!city.id().equals(claimOwner(ClaimPos.at(kingdom.dimension(),kingdom.capitalPos())))
                 ||!city.id().equals(claimOwner(ClaimPos.at(city.dimension(),city.obeliskPos())))) throw new FoundingException(CAPITAL_CONFLICT);
-        requireWarfareStable(city.id());
+        requireWarfareStable(city.id()); requirePolityPeace(city.id());
         var before = PoliticalSnapshots.of(this, city);
         bindAnchor.run();
-        index(kingdom); settlements.put(city.id(),city.withSovereign(kingdom.id())); pruneInvitations(); setDirty(); politicalChanged();
+        index(kingdom); settlements.put(city.id(),city.withSovereign(kingdom.id())); diplomacy.delete(city.id()); pruneInvitations(); setDirty(); politicalChanged();
         entityChanged(KINGDOM_CREATED, null, PoliticalSnapshots.of(kingdom));
         entityChanged(CITY_JOINED_KINGDOM, before, PoliticalSnapshots.of(this, settlement(city.id())));
     }
     void affiliate(Settlement city,UUID kingdom) throws FoundingException {
         requireAvailable();
         if (!city.equals(settlements.get(city.id()))||city.sovereign()!=null||!kingdoms.containsKey(kingdom)) throw new FoundingException(ALREADY_AFFILIATED);
-        requireWarfareStable(city.id());
+        requireWarfareStable(city.id()); requirePolityPeace(city.id());
         var before = PoliticalSnapshots.of(this, city);
-        settlements.put(city.id(),city.withSovereign(kingdom)); pruneInvitations(); setDirty(); politicalChanged();
+        settlements.put(city.id(),city.withSovereign(kingdom)); diplomacy.delete(city.id()); pruneInvitations(); setDirty(); politicalChanged();
         entityChanged(CITY_JOINED_KINGDOM, before, PoliticalSnapshots.of(this, settlement(city.id())));
     }
     void validatePeaceTransfer(Settlement city,UUID recipient) throws FoundingException {
+        validatePeaceTransfer(city,recipient,null);
+    }
+
+    void validatePeaceTransfer(Settlement city,UUID recipient,UUID war) throws FoundingException {
         requireAvailable();
         if (city==null) throw new FoundingException(CITY_MISSING);
         var state=sovereign(city);
-        if (state==null||recipient!=null&&byId(recipient)==null) throw new FoundingException(NO_KINGDOM);
-        if (state.capitalSettlementId().equals(city.id())) throw new FoundingException(CITY_IS_CAPITAL);
+        if (recipient!=null&&byId(recipient)==null||state==null&&recipient==null) throw new FoundingException(NO_KINGDOM);
+        if (city.sovereign()==null&&polityAtWar(city.id(),war)) throw new FoundingException(WARFARE_CONFLICT);
+        if (state!=null&&state.capitalSettlementId().equals(city.id())) throw new FoundingException(CITY_IS_CAPITAL);
         protectRuler(city);
     }
 
@@ -499,6 +550,7 @@ public final class KingdomSavedData extends SavedData {
         settlements.put(city.id(),after);
         setDirty();
         return () -> {
+            if (city.sovereign()==null) diplomacy.delete(city.id());
             pruneGovernment();
             politicalChanged();
             entityChanged(recipient==null?CITY_LEFT_KINGDOM:CITY_JOINED_KINGDOM,before,PoliticalSnapshots.of(this,after));

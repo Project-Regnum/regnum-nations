@@ -16,6 +16,7 @@ public final class KingdomManagementScreen extends RoyalScreen {
     private FolioBounds overviewBounds;
     private Section section=Section.CITY;
     private State state;
+    private OverviewDetails overviewDetails;
     private UUID viewedCity;
     private int sequence;
     private long requested;
@@ -65,8 +66,19 @@ public final class KingdomManagementScreen extends RoyalScreen {
                 :text("overview_city",state.city().name(),state.city().claims(),state.city().owner());
         if (state!=null&&state.overview()!=null)
             info=info.copy().append("\n").append(text("overview_state",state.overview().name(),state.overview().founder(),state.overview().claims()));
+        var details=overviewDetails;
+        if (details!=null) {
+            info=info.copy().append("\n").append(text("overview_population",details.cities(),details.citizens()));
+            if (!details.capital().isEmpty()) info=info.copy().append("\n").append(text("overview_capital",details.capital(),
+                    Component.translatable("governance.regnum-nations."+details.form())));
+            if (details.wars()>0||details.sieges()>0||details.proposals()>0)
+                info=info.copy().append("\n\n").append(text("overview_activity",details.wars(),details.sieges(),details.proposals()));
+            if (!details.election().isEmpty()) info=info.copy().append("\n").append(text("overview_election",
+                    Component.translatable("governance.regnum-nations."+details.election()),details.electionGameDay()));
+        }
         int navigationY=overviewBounds.footerY()-3*(CONTROL+GAP);
-        addRenderableWidget(paragraph(font,x,y,w,Math.max(LINE,navigationY-y-GAP),info));
+        int bodyX=state!=null&&state.overview()!=null?x+31:x;
+        addRenderableWidget(paragraph(font,bodyX,y,w-(bodyX-x),Math.max(LINE,navigationY-y-GAP),info));
         int column=(w-2*GAP)/3;
         String[] keys={"city_section","kingdom_section","territories","diplomacy_section","wars","economy_section"};
         for (int i=0;i<keys.length;i++) {
@@ -81,7 +93,7 @@ public final class KingdomManagementScreen extends RoyalScreen {
                     default -> throw new IllegalStateException();
                 }
             }));
-            if (i==3||i==4) button.active=state!=null&&state.ownKingdom()!=null;
+            if (i==3||i==4) button.active=state!=null&&(state.ownKingdom()!=null||state.ownSettlement()!=null);
             if (i==5) button.active=economyTarget()!=null&&dev.sakhno.regnum.nations.api.client.v1.EconomyUi.available(economyTarget().scope());
         }
         addRenderableWidget(new RoyalButton(x,navigationY+2*(CONTROL+GAP),w,text("open_map"),b -> navigate(3)));
@@ -96,7 +108,8 @@ public final class KingdomManagementScreen extends RoyalScreen {
     }
 
     @Override public void onClose() {
-        if (section!=Section.OVERVIEW) { section=Section.OVERVIEW; rebuildWidgets(); }
+        if (parent instanceof PoliticalMapScreen) minecraft.setScreen(parent);
+        else if (section!=Section.OVERVIEW) { section=Section.OVERVIEW; rebuildWidgets(); }
         else minecraft.setScreen(parent);
     }
     private void relocate() {
@@ -125,13 +138,18 @@ public final class KingdomManagementScreen extends RoyalScreen {
         ClientPlayNetworking.send(new Request(sequence,Action.VIEW,viewedCity,minecraft.level.dimension().location(),pos.x,pos.z));
     }
     public void invalidate() {
-        sequence=nextSequence(); state=null; requested=0; pendingRead=false; refreshOnInit=true;
+        sequence=nextSequence(); state=null; overviewDetails=null; requested=0; pendingRead=false; refreshOnInit=true;
         if (minecraft!=null&&minecraft.screen==this) { refreshOnInit=false; request(); rebuildWidgets(); }
+    }
+    public void acceptOverview(OverviewDetails reply) {
+        if (state==null||state.city()==null||state.sequence()!=reply.sequence()||!state.city().id().equals(reply.city())) return;
+        overviewDetails=reply;
+        if (section==Section.OVERVIEW) rebuildWidgets();
     }
     public void accept(State reply) { if (reply.sequence()==sequence) { requested=0; update(reply); } }
     public void update(State reply) {
         if (reply.city()!=null||reply.result().isEmpty()||reply.result().equals("ui.regnum-nations.kingdom_missing")) {
-            state=reply; viewedCity=reply.city()==null?null:reply.city().id();
+            overviewDetails=null; state=reply; viewedCity=reply.city()==null?null:reply.city().id();
         }
         failed=!reply.result().isEmpty()&&!reply.success();
         feedback=reply.result().isEmpty()?Component.empty():Component.translatable(reply.result());
@@ -168,6 +186,8 @@ public final class KingdomManagementScreen extends RoyalScreen {
             g.fill(0,0,width,height,BACKGROUND);
             var b=overviewBounds;
             frame(g,font,title,b.x(),b.y(),b.width(),b.height());
+            if (state!=null&&state.overview()!=null)
+                dev.sakhno.regnum.nations.api.client.v1.NationsIdentity.drawKingdomArms(g,state.overview().id(),b.left(),b.y()+37,24,30);
             if (!message.getString().isEmpty()) g.drawString(font,ellipsize(font,message,b.contentWidth()),b.left(),b.y()+25,failed?ERROR:MUTED,false);
         }
         super.render(g,mx,my,delta);

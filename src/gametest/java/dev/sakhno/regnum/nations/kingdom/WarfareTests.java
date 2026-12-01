@@ -94,6 +94,35 @@ public final class WarfareTests implements FabricGameTest {
         h.succeed();
     }
 
+    @GameTest(template=EMPTY_STRUCTURE,batch="warfare")
+    public void independentCityCanDefendAndCapitulate(GameTestHelper h) throws Exception {
+        try (var fixture=new CitizenshipTests.Fixture(h,false)) {
+            var attackerPlayer=fixture.player(); var mayor=fixture.player(); var citizen=fixture.player();
+            var attacker=state(fixture,attackerPlayer);
+            var city=fixture.city(mayor);
+            fixture.data.addCitizen(city.id(),citizen.getUUID());
+            var directory=fixture.kingdoms.diplomacy().browse(attackerPlayer,new InterstatePayloads.Browse(1,
+                    InterstatePayloads.Tab.KINGDOMS,0,"citizen",InterstatePayloads.Filter.INDEPENDENT_CITIES));
+            h.assertTrue(directory.matches()==1&&directory.entries().getFirst().kingdom().equals(city.id()),"Server filters independent city polities");
+            var declare=new Request(2,Action.DECLARE_CONQUEST,Tab.DECLARATION,0,attacker.id(),city.id(),city.id(),null,null);
+            var result=fixture.kingdoms.warfare().handle(attackerPlayer,declare);
+            h.assertTrue(result.success(),"Independent city subjugation can be declared: "+result.result());
+            var plan=fixture.data.warfare.active(city.id());
+            h.assertTrue(plan.objective()==Objective.SUBJUGATE_CITY,"Independent city has a distinct war goal");
+            var occupied=plan.update(State.ATTACKER_VICTORY,plan.startedAt(),plan.startedAt()+600000,plan.startedAt()+5000,
+                    plan.captureSeconds(),0,true);
+            fixture.data.warfare.recordOutcome(occupied);
+            var reloaded=KingdomSavedData.load(fixture.saved(),h.getLevel().registryAccess());
+            var service=new KingdomService(h.getLevel().getServer(),reloaded);
+            var end=new Request(3,Action.CAPITULATE,Tab.OCCUPATIONS,0,city.id(),city.id(),plan.war(),plan.id(),occupied.revision());
+            h.assertTrue(!service.warfare().handle(citizen,end).success(),"A resident cannot capitulate for the municipality");
+            h.assertTrue(service.warfare().handle(mayor,end).success(),"Mayor can capitulate after reload");
+            h.assertTrue(reloaded.settlement(city.id()).equals(city.withSovereign(attacker.id()))
+                    &&reloaded.polity(city.id())==null&&reloaded.warfare.occupation(city.id())==null,"Cession keeps the city, ends its independent relations and removes occupation");
+        }
+        h.succeed();
+    }
+
     private static Kingdom state(CitizenshipTests.Fixture fixture,net.minecraft.server.level.ServerPlayer ruler) throws Exception {
         var state=fixture.kingdom(ruler);
         fixture.data.add(state);

@@ -19,6 +19,10 @@ public final class DiplomacyScreen extends RoyalScreen {
     private final KingdomManagementScreen parent;
     private State state;
     private Tab tab=Tab.KINGDOMS;
+    private Filter filter=Filter.ALL;
+    private String search="";
+    private long searchDue;
+    private net.minecraft.client.gui.components.EditBox searchBox;
     private int page,offset,visible,sequence,listTop,actionsY;
     private UUID selected;
     private Entry confirming;
@@ -49,7 +53,20 @@ public final class DiplomacyScreen extends RoyalScreen {
         }
         button(bounds.right()-104,bounds.y()+12,104,WarfareScreen.message("title"),() -> minecraft.setScreen(new WarfareScreen(this)),
                 () -> !busy()&&confirmation==null,ButtonStyle.NORMAL);
-        listTop=bounds.y()+85; actionsY=bounds.footerY()-(1+(actions().size()+2)/3)*(CONTROL+GAP);
+        searchBox=null;
+        int ySearch=bounds.y()+66;
+        if (!detail&&confirmation==null&&height>=210) {
+            int filterWidth=Math.min(106,w/2);
+            searchBox=addRenderableWidget(field(font,bounds.left(),ySearch,w-filterWidth-GAP,message("search")));
+            searchBox.setMaxLength(64);
+            searchBox.setHint(message("search"));
+            searchBox.setValue(search);
+            searchBox.setResponder(value -> { search=value; searchDue=System.currentTimeMillis()+350; });
+            button(bounds.right()-filterWidth,ySearch,filterWidth,message("filter."+key(filter)),() -> {
+                filter=Filter.values()[(filter.ordinal()+1)%Filter.values().length]; page=offset=0; read();
+            },() -> !busy(),ButtonStyle.NORMAL);
+        }
+        listTop=bounds.y()+(searchBox==null?85:110); actionsY=bounds.footerY()-(1+(actions().size()+2)/3)*(CONTROL+GAP);
         visible=Math.clamp((actionsY-listTop-GAP)/(CONTROL+2),1,PAGE_SIZE);
         if (confirmation!=null) {
             int y=bounds.footerY()-CONTROL-GAP;
@@ -146,16 +163,21 @@ public final class DiplomacyScreen extends RoyalScreen {
         if (!ClientPlayNetworking.canSend(Request.TYPE)) { feedback=text("unavailable"); failed=true; return; }
         if (action!=Action.VIEW) mutationSent();
         sequence=nextSequence(); sent=System.currentTimeMillis(); failed=false;
-        ClientPlayNetworking.send(new Request(sequence,action,tab,page,state==null?null:state.kingdom(),target==null?null:target.kingdom(),target==null?null:target.revision(),target==null?null:target.invitation()));
+        if (action==Action.VIEW&&ClientPlayNetworking.canSend(Browse.TYPE)) {
+            ClientPlayNetworking.send(new Browse(sequence,tab,page,search,filter));
+        } else ClientPlayNetworking.send(new Request(sequence,action,tab,page,state==null?null:state.kingdom(),
+                target==null?null:target.kingdom(),target==null?null:target.revision(),target==null?null:target.invitation()));
         availability.forEach(Runnable::run);
     }
     public void accept(State reply) {
         if (sent==0||reply.sequence()!=sequence) return;
+        boolean focused=searchBox!=null&&getFocused()==searchBox;
         invalidated=false; sent=0; pendingRead=false; state=reply; tab=reply.tab(); page=reply.page(); confirmation=null; confirming=null;
         if (selected()==null) { selected=null; detail=false; }
         failed=!reply.result().isEmpty()&&!reply.success();
         feedback=reply.result().isEmpty()?message(reply.manage()?"ready":"read_only"):Component.translatable(reply.result());
         rebuildWidgets();
+        if (focused&&searchBox!=null) { setFocused(searchBox); searchBox.moveCursorToEnd(false); }
     }
     private void turn(int direction) {
         if (state==null) return;
@@ -173,6 +195,9 @@ public final class DiplomacyScreen extends RoyalScreen {
         if (invalidated&&sent==0) { invalidated=false; read(); }
         if (minecraft.player==null||minecraft.level==null) { onClose(); return; }
         if (pendingRead&&canRead()) read();
+        if (searchDue!=0&&System.currentTimeMillis()>=searchDue&&!busy()) {
+            searchDue=0; page=offset=0; selected=null; detail=false; read();
+        }
         if (sent!=0&&System.currentTimeMillis()-sent>10000) {
             sent=0; pendingRead=false; sequence=nextSequence(); state=null; confirmation=null; confirming=null;
             failed=true; feedback=text("timeout"); rebuildWidgets();
@@ -189,7 +214,7 @@ public final class DiplomacyScreen extends RoyalScreen {
         int identityWidth=state!=null&&state.kingdom()!=null?20:0;
         if (identityWidth>0) NationsIdentity.drawKingdomArms(g,state.kingdom(),bounds.left(),bounds.y()+25,12,15);
         g.drawString(font,ellipsize(font,own,bounds.contentWidth()-identityWidth-114),bounds.left()+identityWidth,bounds.y()+27,INK,false);
-        g.drawString(font,ellipsize(font,feedback,bounds.contentWidth()),bounds.left(),bounds.y()+70,failed?ERROR:MUTED,false);
+        g.drawString(font,ellipsize(font,feedback,bounds.contentWidth()),bounds.left(),bounds.y()+(searchBox==null?70:92),failed?ERROR:MUTED,false);
         if (state!=null&&confirmation==null&&!detail) g.drawCenteredString(font,message("page",page+1,Math.max(1,(state.matches()+PAGE_SIZE-1)/PAGE_SIZE)),bounds.left()+bounds.contentWidth()/2,bounds.footerY()-CONTROL-GAP+6,MUTED);
         super.render(g,mx,my,delta);
         if (state!=null&&confirmation==null&&!detail) for (int i=offset;i<Math.min(state.entries().size(),offset+visible);i++) {

@@ -81,7 +81,7 @@ public final class DiplomacyData {
         boolean changed=false;
         for (var item:Map.copyOf(entries).entrySet()) {
             Entry entry=item.getValue(); Invitation invitation=entry.invitation();
-            if (invitation!=null&&!KingdomPermissions.allows(kingdoms,invitation.sender(),invitation.inviter(),invitation.type().permission())) {
+            if (invitation!=null&&!kingdoms.polityAllows(invitation.sender(),invitation.inviter(),invitation.type().permission())) {
                 UUID revision=UUID.nameUUIDFromBytes(("revoked:"+entry.revision()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 Entry after=new Entry(revision,entry.alliance(),entry.declarations(),null,entry.war(),entry.nextProposalAt());
                 entries.put(item.getKey(),after); changes.changed(item.getKey(),entry,after,dev.sakhno.regnum.nations.api.diplomacy.DiplomacyEvents.Kind.REVOKED); changed=true;
@@ -155,7 +155,7 @@ public final class DiplomacyData {
                 if (alliance!=null&&(!hostile.isEmpty()||war!=null)||war!=null&&!hostile.isEmpty()) throw new IllegalArgumentException("Contradictory diplomacy");
                 Relation relation=war!=null?Relation.AT_WAR:!hostile.isEmpty()?Relation.HOSTILE:alliance!=null?alliance.kind():Relation.NEUTRAL;
                 if (invitation!=null&&!invitation.type().valid(relation)) throw new IllegalArgumentException("Proposal incompatible with relation");
-                if (kingdoms.byId(pair.first())==null||kingdoms.byId(pair.second())==null) { repaired=true; continue; }
+                if (kingdoms.polity(pair.first())==null||kingdoms.polity(pair.second())==null) { repaired=true; continue; }
                 entries.put(pair,new Entry(revision,alliance,hostile,invitation,war,nextProposalAt));
             }
             return pruneUnauthorized(kingdoms)||repaired;

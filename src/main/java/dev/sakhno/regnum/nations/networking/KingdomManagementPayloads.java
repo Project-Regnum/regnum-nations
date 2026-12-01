@@ -17,6 +17,17 @@ public final class KingdomManagementPayloads {
                            long claims,boolean manager,boolean capitalConflict,int color) { }
     public record CityOverview(UUID id,String name,String owner,ResourceLocation dimension,BlockPos capital,String status,
                                long claims,boolean manager,UUID sovereign,String sovereignName,int color,boolean repair) { }
+    public record OverviewDetails(int sequence,UUID city,String form,String capital,int cities,int citizens,
+                                  int wars,int sieges,int proposals,String election,long electionGameDay) implements CustomPacketPayload {
+        public static final Type<OverviewDetails> TYPE=new Type<>(RegnumNations.id("political_overview"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,OverviewDetails> CODEC=StreamCodec.of((b,p) -> {
+            b.writeInt(p.sequence); b.writeUUID(p.city); b.writeUtf(p.form,24); b.writeUtf(p.capital,64);
+            b.writeVarInt(p.cities); b.writeVarInt(p.citizens); b.writeVarInt(p.wars); b.writeVarInt(p.sieges); b.writeVarInt(p.proposals);
+            b.writeUtf(p.election,24); b.writeVarLong(p.electionGameDay);
+        },b -> new OverviewDetails(b.readInt(),b.readUUID(),b.readUtf(24),b.readUtf(64),b.readVarInt(),b.readVarInt(),
+                b.readVarInt(),b.readVarInt(),b.readVarInt(),b.readUtf(24),b.readVarLong()));
+        @Override public Type<OverviewDetails> type() { return TYPE; }
+    }
     public record Selection(ResourceLocation dimension,int x,int z,String owner,boolean adjacent,String claimReason,String unclaimReason,
                             UUID settlement,UUID sovereign,String politicalName,int color) { }
     public record Found(int sequence,UUID obelisk,String name,int color,boolean city) implements CustomPacketPayload {

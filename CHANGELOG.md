@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0 — Sovereignty & Conquest
+
+- Schedule sieges in configurable UTC windows and resolve control from the presence of living participants.
+- Persist occupations and settle wars by cession, independence, claim waiver, white peace or capitulation.
+- Extend diplomacy to independent cities and add a searchable directory, a military atlas layer and the inventory entry to the political overview.
+- Preserve city identities, their municipal rights and scoped Economy accounts. Registry schema 12 is readable only by builds that understand independent city diplomacy.
+
+See the [gameplay, migration and audit guide](docs/sovereignty-conquest-v0.14.md).
+
 ## 0.13.0 — Governance
 
 - Add monarchies, republic elections, council motions, constitutional reforms and confirmed administrative recovery.

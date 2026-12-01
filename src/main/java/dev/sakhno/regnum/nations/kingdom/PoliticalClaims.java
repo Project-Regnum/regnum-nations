@@ -22,6 +22,9 @@ final class PoliticalClaims {
         if (kingdom!=null) ids.addAll(byKingdom.getOrDefault(kingdom,Set.of()));
         return ids.stream().map(demands::get).sorted(Comparator.comparingLong(Demand::createdAt).thenComparing(Demand::id)).toList();
     }
+    Demand demand(UUID id) { return demands.get(id); }
+    void waive(UUID id) { remove(id); }
+
     boolean targetsCity(UUID claimant,UUID city,long now) {
         return byKingdom.getOrDefault(claimant,Set.of()).stream().map(demands::get)
                 .anyMatch(d -> d.claimant().equals(claimant)&&d.city().equals(city)&&(d.expiresAt()==0||d.expiresAt()>now));

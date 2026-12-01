@@ -63,6 +63,9 @@ public class RegnumNationsClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(dev.sakhno.regnum.nations.networking.TerritoryPayloads.State.TYPE,(payload,context) -> {
             if (context.client().screen instanceof dev.sakhno.regnum.nations.client.ui.TerritoryScreen screen) screen.accept(payload);
         });
+        ClientPlayNetworking.registerGlobalReceiver(KingdomManagementPayloads.OverviewDetails.TYPE,(payload,context) -> {
+            if (context.client().screen instanceof KingdomManagementScreen menu) menu.acceptOverview(payload);
+        });
         ClientPlayNetworking.registerGlobalReceiver(KingdomManagementPayloads.State.TYPE, (payload, context) -> {
             var client = context.client();
             if (client.player == null || client.level == null) return;

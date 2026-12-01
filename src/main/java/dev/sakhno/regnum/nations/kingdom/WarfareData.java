@@ -7,7 +7,7 @@ import net.minecraft.nbt.*;
 
 /** Independently versioned warfare extension. A single record owns objective, siege and terminal result. */
 public final class WarfareData {
-    public enum Objective { CAPTURE_CITY, DEFEND_CITY, NEGOTIATED_PEACE, RECOVER_TERRITORY, LIBERATE_CITY }
+    public enum Objective { CAPTURE_CITY, DEFEND_CITY, NEGOTIATED_PEACE, RECOVER_TERRITORY, LIBERATE_CITY, SUBJUGATE_CITY }
     public enum State {
         PLANNED, PREPARING, ACTIVE, ATTACKER_VICTORY, DEFENDER_VICTORY, TIMEOUT, WAR_ENDED, PEACE, INVALID, CANCELLED;
         public boolean completed() { return ordinal()>=ATTACKER_VICTORY.ordinal(); }
@@ -25,7 +25,7 @@ public final class WarfareData {
                     next,startedAt,ready,end,finished,value,captureSeconds,defenseSeconds,defense,touched);
         }
     }
-    enum SettlementTerm { CEDE_CITY, INDEPENDENCE }
+    enum SettlementTerm { CEDE_CITY, INDEPENDENCE, WAIVE_CLAIM }
     record PeaceTerms(UUID objective,SettlementTerm term,int truceSeconds) { }
 
     private final Map<UUID,ObjectiveRecord> occupations=new HashMap<>();
@@ -33,6 +33,7 @@ public final class WarfareData {
     private final Map<UUID,Long> retryAt=new HashMap<>();
     private final Map<UUID,PeaceTerms> terms=new HashMap<>();
     private final Map<DiplomacyData.Pair,Long> truces=new HashMap<>();
+    int unsettledCount() { return activeCities.size()+occupations.size(); }
     ObjectiveRecord occupation(UUID city) { return occupations.get(city); }
     Collection<ObjectiveRecord> occupations() { return List.copyOf(occupations.values()); }
     PeaceTerms terms(UUID proposal) { return terms.get(proposal); }
@@ -157,6 +158,7 @@ public final class WarfareData {
                     if (r==null||!r.pendingConquest()||active(r.city())!=null||occupations.putIfAbsent(r.city(),r)!=null)
                         throw new IllegalArgumentException("Invalid occupation");
                 }
+                if (unsettledCount()>WarfareConfig.MAX_ACTIVE) throw new IllegalArgumentException("Too many unresolved objectives");
                 for (Tag item:readList(tag,"SiegeCooldowns")) {
                     var entry=(CompoundTag)item;
                     if (retryAt.putIfAbsent(entry.getUUID("City"),readDeadline(entry))!=null) throw new IllegalArgumentException("Duplicate siege cooldown");
@@ -164,8 +166,9 @@ public final class WarfareData {
                 for (Tag item:readList(tag,"PeaceTerms")) {
                     var entry=(CompoundTag)item; UUID objective=entry.getUUID("Objective");
                     int truce=entry.getInt("TruceSeconds");
-                    if (!entry.contains("TruceSeconds",Tag.TAG_INT)||truce<0||truce>2592000||!records.containsKey(objective)
-                            ||terms.putIfAbsent(entry.getUUID("Proposal"),new PeaceTerms(objective,SettlementTerm.valueOf(entry.getString("Term")),truce))!=null)
+                    var term=SettlementTerm.valueOf(entry.getString("Term"));
+                    if (!entry.contains("TruceSeconds",Tag.TAG_INT)||truce<0||truce>2592000||term!=SettlementTerm.WAIVE_CLAIM&&!records.containsKey(objective)
+                            ||terms.putIfAbsent(entry.getUUID("Proposal"),new PeaceTerms(objective,term,truce))!=null)
                         throw new IllegalArgumentException("Invalid peace terms");
                 }
                 for (Tag item:readList(tag,"Truces")) {

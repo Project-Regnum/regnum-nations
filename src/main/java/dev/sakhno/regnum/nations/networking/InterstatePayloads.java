@@ -24,6 +24,15 @@ public final class InterstatePayloads {
         },b -> new Request(b.readInt(),b.readEnum(Action.class),b.readEnum(Tab.class),b.readVarInt(),uuid(b),uuid(b),uuid(b),uuid(b)));
         @Override public Type<Request> type() { return TYPE; }
     }
+    public enum Filter { ALL, STATES, INDEPENDENT_CITIES }
+    public record Browse(int sequence,Tab tab,int page,String name,Filter filter) implements CustomPacketPayload {
+        public static final Type<Browse> TYPE=new Type<>(RegnumNations.id("interstate_browse"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,Browse> CODEC=StreamCodec.of((b,p) -> {
+            b.writeInt(p.sequence); b.writeEnum(p.tab); b.writeVarInt(p.page); b.writeUtf(p.name,64); b.writeEnum(p.filter);
+        },b -> new Browse(b.readInt(),b.readEnum(Tab.class),b.readVarInt(),b.readUtf(64),b.readEnum(Filter.class)));
+        @Override public Type<Browse> type() { return TYPE; }
+    }
+
     public record State(int sequence,UUID kingdom,String name,boolean manage,Tab tab,int page,int matches,List<Entry> entries,String result,boolean success,Set<KingdomPermission> permissions) implements CustomPacketPayload {
         public State { entries=List.copyOf(entries); permissions=Set.copyOf(permissions); if (entries.size()>PAGE_SIZE) throw new IllegalArgumentException("Unbounded diplomacy page"); }
         public static final Type<State> TYPE=new Type<>(RegnumNations.id("interstate_state"));

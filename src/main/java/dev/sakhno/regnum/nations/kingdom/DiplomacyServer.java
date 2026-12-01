@@ -17,6 +17,15 @@ public final class DiplomacyServer {
             var reply=rejected==null?KingdomService.get(context.server()).diplomacy().handle(player,request):DiplomacyService.error(request.sequence(),rejected);
             if (ServerPlayNetworking.canSend(player,dev.sakhno.regnum.nations.networking.InterstatePayloads.State.TYPE)) ServerPlayNetworking.send(player,reply);
         });
+        var browse=dev.sakhno.regnum.nations.networking.InterstatePayloads.Browse.TYPE;
+        var state=dev.sakhno.regnum.nations.networking.InterstatePayloads.State.TYPE;
+        PayloadTypeRegistry.playC2S().register(browse,dev.sakhno.regnum.nations.networking.InterstatePayloads.Browse.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(browse,(request,context) -> {
+            var player=context.player();
+            String rejected=KingdomManagementServer.gate(player,request.sequence(),false);
+            var reply=rejected==null?KingdomService.get(context.server()).diplomacy().browse(player,request):DiplomacyService.error(request.sequence(),rejected);
+            if (ServerPlayNetworking.canSend(player,state)) ServerPlayNetworking.send(player,reply);
+        });
         PayloadTypeRegistry.playC2S().register(Request.TYPE,Request.CODEC);
         PayloadTypeRegistry.playS2C().register(State.TYPE,State.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Request.TYPE,(request,context) -> {

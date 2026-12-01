@@ -49,7 +49,7 @@ public final class WarfareScreen extends RoyalScreen {
             var actions=actions(selected).stream().filter(this::authorized).toList();
             for (int i=0;i<actions.size();i++) {
                 Action action=actions.get(i); Entry target=selected;
-                button(bounds.left()+i*(third+GAP),actionsY,third,message("action."+key(action)),() -> confirm(action,target),
+                button(bounds.left()+i*(third+GAP),actionsY,third,label(action,target),() -> confirm(action,target),
                         () -> !busy()&&canMutate()&&(
                                 action!=Action.OFFER_CESSION&&action!=Action.OFFER_INDEPENDENCE&&action!=Action.CAPITULATE
                                 &&action!=Action.DECLARE_RECOVERY&&action!=Action.DECLARE_LIBERATION||target.transferError().isEmpty()),action==Action.WITHDRAW||action==Action.CANCEL_OBJECTIVE?ButtonStyle.DANGER:ButtonStyle.PRIMARY);
@@ -104,12 +104,19 @@ public final class WarfareScreen extends RoyalScreen {
             if (e.offer()==null) return List.of(Action.OFFER_WHITE_PEACE);
             return e.offer().sender().equals(state.kingdom())?List.of(Action.CANCEL_PEACE):List.of(Action.ACCEPT_PEACE,Action.REJECT_PEACE);
         }
-        if (tab==Tab.DECLARATION) return e.hasClaim()?List.of(Action.DECLARE_CONQUEST,Action.DECLARE_RECOVERY,Action.DECLARE_LIBERATION)
-                :List.of(Action.DECLARE_CONQUEST,Action.DECLARE_LIBERATION);
+        if (tab==Tab.CLAIMS) return List.of(Action.OFFER_WAIVER);
+        if (tab==Tab.DECLARATION) {
+            if (e.objective()==Objective.SUBJUGATE_CITY) return List.of(Action.DECLARE_CONQUEST);
+            return e.hasClaim()?List.of(Action.DECLARE_CONQUEST,Action.DECLARE_RECOVERY,Action.DECLARE_LIBERATION)
+                    :List.of(Action.DECLARE_CONQUEST,Action.DECLARE_LIBERATION);
+        }
         if (e.pendingConquest()) {
             if (e.objective()==Objective.LIBERATE_CITY) return List.of(Action.OFFER_INDEPENDENCE);
-            return e.defender().equals(state.kingdom())?List.of(Action.OFFER_CESSION,Action.OFFER_INDEPENDENCE,Action.CAPITULATE)
-                    :List.of(Action.OFFER_CESSION,Action.OFFER_INDEPENDENCE);
+            var result=new ArrayList<Action>();
+            result.add(Action.OFFER_CESSION);
+            if (e.objective()!=Objective.SUBJUGATE_CITY) result.add(Action.OFFER_INDEPENDENCE);
+            if (e.defender().equals(state.kingdom())) result.add(Action.CAPITULATE);
+            return result;
         }
         if (e.city()==null||e.state()!=null&&e.state().completed()) return List.of();
         boolean attack=e.attacker().equals(state.kingdom());
@@ -126,7 +133,7 @@ public final class WarfareScreen extends RoyalScreen {
         if (state==null) return false;
         return switch (action) {
             case DECLARE_CONQUEST, DECLARE_RECOVERY, DECLARE_LIBERATION -> state.permissions().contains(KingdomPermission.DECLARE_WAR);
-            case OFFER_CESSION, OFFER_INDEPENDENCE, OFFER_WHITE_PEACE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, CAPITULATE -> state.permissions().contains(KingdomPermission.NEGOTIATE_PEACE);
+            case OFFER_CESSION, OFFER_INDEPENDENCE, OFFER_WHITE_PEACE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, CAPITULATE, OFFER_WAIVER -> state.permissions().contains(KingdomPermission.NEGOTIATE_PEACE);
             case DECLARE_SIEGE, WITHDRAW -> state.permissions().contains(KingdomPermission.DECLARE_SIEGE);
             case PEACE_OBJECTIVE -> state.permissions().contains(KingdomPermission.MANAGE_WAR_OBJECTIVES)&&state.permissions().contains(KingdomPermission.NEGOTIATE_PEACE);
             default -> state.permissions().contains(KingdomPermission.MANAGE_WAR_OBJECTIVES);
@@ -139,17 +146,22 @@ public final class WarfareScreen extends RoyalScreen {
                 .append("\n").append(message("offer_expires",date(offer.expiresAt())))
                 .append("\n").append(message("both_approve"));
     }
+    private static Component label(Action action,Entry target) {
+        return message(action==Action.DECLARE_CONQUEST&&target.objective()==Objective.SUBJUGATE_CITY
+                ?"action.subjugate_city":"action."+key(action));
+    }
     private void confirm(Action action,Entry target) {
         Component detail=switch (action) {
             case DECLARE_CONQUEST, DECLARE_RECOVERY, DECLARE_LIBERATION -> message("declare_review",target.cityName(),target.defenderName());
             case OFFER_CESSION, CAPITULATE -> message("term.cession",target.cityName(),target.attackerName());
             case OFFER_INDEPENDENCE -> message("term.independence",target.cityName());
             case OFFER_WHITE_PEACE -> message("term.white_peace");
+            case OFFER_WAIVER -> message("term.claim_waiver",target.cityName(),target.participants());
             case ACCEPT_PEACE -> peaceDetails(target);
             case REJECT_PEACE, CANCEL_PEACE -> message("decline_offer");
             default -> message("confirm",message("action."+key(action)),target.cityName()).copy().append("\n\n").append(message("rules"));
         };
-        minecraft.setScreen(new NationsConfirmationScreen(this,message("action."+key(action)),
+        minecraft.setScreen(new NationsConfirmationScreen(this,label(action,target),
                 message("war_row",target.attackerName(),target.defenderName()).copy().append("\n\n").append(detail),true,() -> send(action,target)));
     }
     private void turn(int direction) {
@@ -166,7 +178,7 @@ public final class WarfareScreen extends RoyalScreen {
         if (!ClientPlayNetworking.canSend(Request.TYPE)) { feedback=text("unavailable"); failed=true; return; }
         if (action!=Action.VIEW) mutationSent();
         sequence=nextSequence(); sent=System.currentTimeMillis(); failed=false;
-        ClientPlayNetworking.send(new Request(sequence,action,tab,page,state==null?null:state.kingdom(),target==null||tab==Tab.DECLARATION&&action==Action.VIEW?focusedCity:target.city(),
+        ClientPlayNetworking.send(new Request(sequence,action,tab,page,state==null?null:state.kingdom(),target==null?focusedCity:target.city(),
                 target==null?null:target.war(),target==null?null:target.id(),target==null?null:target.revision()));
         availability.forEach(Runnable::run);
     }
@@ -176,7 +188,7 @@ public final class WarfareScreen extends RoyalScreen {
         if (reply.success()&&tab==Tab.DECLARATION) {
             minecraft.setScreen(new WarfareScreen(parent,null,Tab.OBJECTIVES)); return;
         }
-        if (reply.success()&&selected!=null&&(tab==Tab.OCCUPATIONS||tab==Tab.HISTORY||tab==Tab.WARS)&&selected.offer()==null) {
+        if (reply.success()&&selected!=null&&(tab==Tab.OCCUPATIONS||tab==Tab.HISTORY||tab==Tab.WARS||tab==Tab.CLAIMS)&&selected.offer()==null) {
             tab=Tab.PEACE; page=offset=0; selected=null; read();
         }
         if (selected!=null) {
@@ -198,7 +210,10 @@ public final class WarfareScreen extends RoyalScreen {
         if (!busy()&&(tab==Tab.SIEGES||selected!=null&&(selected.state()==State.PREPARING||selected.state()==State.ACTIVE))&&System.currentTimeMillis()-received>=2000&&canRead()) read();
         availability.forEach(Runnable::run);
     }
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() {
+        if (parent instanceof PoliticalMapScreen map) map.invalidate();
+        minecraft.setScreen(parent);
+    }
     @Override public Component getNarrationMessage() { return title.copy().append(". ").append(feedback); }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         g.fill(0,0,width,height,BACKGROUND); AtlasGraphics.folio(g,bounds.x(),bounds.y(),bounds.width(),bounds.height());

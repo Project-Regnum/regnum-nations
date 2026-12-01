@@ -39,10 +39,10 @@ public final class WarfareService {
     private void requireAvailable() throws FoundingException,Failure {
         data.requireAvailable(); if (!data.diplomacy.available()||!data.warfare.available()) throw new Failure("unavailable");
     }
-    private Kingdom actor(ServerPlayer player,UUID expected,KingdomPermission permission) throws FoundingException,Failure {
+    private KingdomSavedData.Polity actor(ServerPlayer player,UUID expected,KingdomPermission permission) throws FoundingException,Failure {
         kingdoms.validatePlayer(player); requireAvailable();
-        Kingdom own=data.playerKingdom(player.getUUID());
-        if (own==null||!own.id().equals(expected)||!KingdomPermissions.allows(data,own.id(),player.getUUID(),permission)) throw new Failure("permission");
+        var own=data.playerPolity(player.getUUID());
+        if (own==null||!own.id().equals(expected)||!data.polityAllows(own.id(),player.getUUID(),permission)) throw new Failure("permission");
         return own;
     }
     private DiplomacyData.War war(UUID attacker,UUID defender) {
@@ -64,34 +64,34 @@ public final class WarfareService {
     private void act(ServerPlayer player,Request request) throws FoundingException,Failure {
         KingdomPermission permission=switch (request.action()) {
             case DECLARE_SIEGE, WITHDRAW -> DECLARE_SIEGE;
-            case PEACE_OBJECTIVE, OFFER_CESSION, OFFER_INDEPENDENCE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, OFFER_WHITE_PEACE, CAPITULATE -> NEGOTIATE_PEACE;
+            case PEACE_OBJECTIVE, OFFER_CESSION, OFFER_INDEPENDENCE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, OFFER_WHITE_PEACE, CAPITULATE, OFFER_WAIVER -> NEGOTIATE_PEACE;
             case DECLARE_CONQUEST, DECLARE_RECOVERY, DECLARE_LIBERATION -> DECLARE_WAR;
             default -> MANAGE_WAR_OBJECTIVES;
         };
-        Kingdom own=actor(player,request.kingdom(),permission); long now=System.currentTimeMillis();
+        var own=actor(player,request.kingdom(),permission); long now=System.currentTimeMillis();
         switch (request.action()) {
             case DECLARE_CONQUEST, DECLARE_RECOVERY, DECLARE_LIBERATION -> {
                 declareWithObjective(player,own.id(),request,now);
                 return;
             }
-            case OFFER_CESSION, OFFER_INDEPENDENCE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, OFFER_WHITE_PEACE, CAPITULATE -> {
+            case OFFER_CESSION, OFFER_INDEPENDENCE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, OFFER_WHITE_PEACE, CAPITULATE, OFFER_WAIVER -> {
                 negotiate(player,own.id(),request);
                 return;
             }
             default -> { }
         }
         if (request.action()==Action.CAPTURE_OBJECTIVE||request.action()==Action.DEFEND_OBJECTIVE||request.action()==Action.PEACE_OBJECTIVE) {
-            if (!KingdomPermissions.allows(data,own.id(),player.getUUID(),MANAGE_WAR_OBJECTIVES)) throw new Failure("permission");
+            if (!data.polityAllows(own.id(),player.getUUID(),MANAGE_WAR_OBJECTIVES)) throw new Failure("permission");
             Settlement city=data.settlement(request.city());
-            if (city==null||city.sovereign()==null||(data.warfare.active(city.id())!=null||data.warfare.occupation(city.id())!=null)
+            if (city==null||(data.warfare.active(city.id())!=null||data.warfare.occupation(city.id())!=null)
                     ||!Objects.equals(data.warfare.cityRevision(city.id()),request.revision())) throw new Failure("stale");
             boolean defense=request.action()==Action.DEFEND_OBJECTIVE;
-            UUID attacker=defense?opponent(own.id(),request.war()):own.id(),defender=city.sovereign();
+            UUID attacker=defense?opponent(own.id(),request.war()):own.id(),defender=legalPolity(city);
             if (defense&&!own.id().equals(defender)||!defense&&own.id().equals(defender)) throw new Failure("target");
             var war=war(attacker,defender);
             if (war==null||!war.id().equals(request.war())) throw new Failure("war_required");
-            if (data.warfare.activeRecords().size()>=WarfareConfig.MAX_ACTIVE) throw new Failure("limit");
-            Objective objective=defense?Objective.DEFEND_CITY:request.action()==Action.PEACE_OBJECTIVE?Objective.NEGOTIATED_PEACE:Objective.CAPTURE_CITY;
+            if (data.warfare.unsettledCount()>=WarfareConfig.MAX_ACTIVE) throw new Failure("limit");
+            Objective objective=defense?Objective.DEFEND_CITY:request.action()==Action.PEACE_OBJECTIVE?Objective.NEGOTIATED_PEACE:city.sovereign()==null?Objective.SUBJUGATE_CITY:Objective.CAPTURE_CITY;
             var record=new ObjectiveRecord(UUID.randomUUID(),UUID.randomUUID(),war.id(),attacker,defender,city.id(),city.ownerId(),city.obeliskId(),city.dimension().location().toString(),city.obeliskPos(),
                     objective,State.PLANNED,now,0,0,0,0,WarfareConfig.captureSeconds,WarfareConfig.defenseSeconds,0,false);
             if (!cityValid(record)) throw new Failure("target");
@@ -126,22 +126,23 @@ public final class WarfareService {
     }
     private void declareWithObjective(ServerPlayer player,UUID actor,Request request,long now) throws FoundingException,Failure {
         var city=data.settlement(request.city());
-        if (city==null||city.sovereign()==null||actor.equals(city.sovereign())||!city.sovereign().equals(request.war())
+        if (city==null||actor.equals(legalPolity(city))||!legalPolity(city).equals(request.war())
                 ||data.warfare.active(city.id())!=null||data.warfare.occupation(city.id())!=null) throw new Failure("target");
-        if (data.warfare.activeRecords().size()>=WarfareConfig.MAX_ACTIVE) throw new Failure("limit");
+        if (data.warfare.unsettledCount()>=WarfareConfig.MAX_ACTIVE) throw new Failure("limit");
         if (now<data.warfare.retryAt(city.id())) throw new Failure("cooldown");
         if (!city.id().equals(data.claimOwner(ClaimPos.at(city.dimension(),city.obeliskPos())))) throw new Failure("target");
-        if (request.action()!=Action.DECLARE_CONQUEST) data.validatePeaceTransfer(city,actor);
+        if (request.action()==Action.DECLARE_LIBERATION) data.validatePeaceTransfer(city,null);
+        if (request.action()==Action.DECLARE_RECOVERY||city.sovereign()==null) data.validatePeaceTransfer(city,actor);
         Objective objective=switch (request.action()) {
             case DECLARE_LIBERATION -> Objective.LIBERATE_CITY;
             case DECLARE_RECOVERY -> Objective.RECOVER_TERRITORY;
-            default -> Objective.CAPTURE_CITY;
+            default -> city.sovereign()==null?Objective.SUBJUGATE_CITY:Objective.CAPTURE_CITY;
         };
         if (objective==Objective.RECOVER_TERRITORY&&!data.politicalClaims.targetsCity(actor,city.id(),now)) throw new Failure("claim_required");
         try {
             kingdoms.diplomacy().act(player,new InterstatePayloads.Request(request.sequence(),InterstatePayloads.Action.DECLARE_WAR,
-                    InterstatePayloads.Tab.KINGDOMS,0,actor,city.sovereign(),request.revision(),null),null,false,war ->
-                    store(new ObjectiveRecord(UUID.randomUUID(),UUID.randomUUID(),war.id(),actor,city.sovereign(),city.id(),city.ownerId(),
+                    InterstatePayloads.Tab.KINGDOMS,0,actor,legalPolity(city),request.revision(),null),null,false,war ->
+                    store(new ObjectiveRecord(UUID.randomUUID(),UUID.randomUUID(),war.id(),actor,legalPolity(city),city.id(),city.ownerId(),
                             city.obeliskId(),city.dimension().location().toString(),city.obeliskPos(),objective,State.PLANNED,
                             now,0,0,0,0,WarfareConfig.captureSeconds,WarfareConfig.defenseSeconds,0,false)));
         } catch (DiplomacyService.Failure error) {
@@ -172,7 +173,11 @@ public final class WarfareService {
         };
         if (action==InterstatePayloads.Action.PROPOSE_PEACE) {
             if (invitation!=null) throw new Failure("peace_pending");
-            if (request.action()!=Action.OFFER_WHITE_PEACE) {
+            if (request.action()==Action.OFFER_WAIVER) {
+                var claim=data.politicalClaims.demand(request.objective());
+                if (claim==null||!claim.city().equals(request.city())||!claim.id().equals(request.revision())) throw new Failure("stale");
+                terms=new PeaceTerms(claim.id(),SettlementTerm.WAIVE_CLAIM,WarfareConfig.truceSeconds);
+            } else if (request.action()!=Action.OFFER_WHITE_PEACE) {
                 var occupied=requireOccupation(request);
                 terms=new PeaceTerms(occupied.id(),request.action()==Action.OFFER_CESSION?SettlementTerm.CEDE_CITY: SettlementTerm.INDEPENDENCE,WarfareConfig.truceSeconds);
             } else if (!Objects.equals(current.revision(),request.revision())) throw new Failure("stale");
@@ -194,14 +199,20 @@ public final class WarfareService {
         return occupation;
     }
 
-    Settlement validatePeaceTerms(DiplomacyData.War war,PeaceTerms terms) throws FoundingException,DiplomacyService.Failure {
+    Settlement validatePeaceTerms(DiplomacyData.Pair parties,DiplomacyData.War war,UUID sender,PeaceTerms terms) throws FoundingException,DiplomacyService.Failure {
+        if (terms.term()==SettlementTerm.WAIVE_CLAIM) {
+            var claim=data.politicalClaims.demand(terms.objective());
+            if (war==null||claim==null||!claim.claimant().equals(sender)||!parties.contains(claim.owner())
+                    ||claim.expiresAt()!=0&&claim.expiresAt()<=System.currentTimeMillis()) throw new DiplomacyService.Failure("stale");
+            return null;
+        }
         var result=data.warfare.get(terms.objective());
         if (war==null||result==null||!result.war().equals(war.id())||data.warfare.occupation(result.city())!=result||!cityValid(result))
             throw new DiplomacyService.Failure("stale");
         if (result.objective()==Objective.LIBERATE_CITY&&terms.term()!=SettlementTerm.INDEPENDENCE)
             throw new DiplomacyService.Failure("conflict");
         var city=data.settlement(result.city());
-        data.validatePeaceTransfer(city,terms.term()==SettlementTerm.CEDE_CITY?result.attacker():null);
+        data.validatePeaceTransfer(city,terms.term()==SettlementTerm.CEDE_CITY?result.attacker():null,war.id());
         return city;
     }
     private UUID opponent(UUID kingdom,UUID warId) {
@@ -209,9 +220,10 @@ public final class WarfareService {
             return item.getKey().first().equals(kingdom)?item.getKey().second():item.getKey().first();
         return null;
     }
+    private static UUID legalPolity(Settlement city) { return city.sovereign()==null?city.id():city.sovereign(); }
     private boolean cityValid(ObjectiveRecord r) {
         Settlement city=data.settlement(r.city());
-        return city!=null&&data.byId(r.attacker())!=null&&data.byId(r.defender())!=null&&r.defender().equals(city.sovereign())
+        return city!=null&&data.polity(r.attacker())!=null&&data.polity(r.defender())!=null&&r.defender().equals(legalPolity(city))
                 &&r.owner().equals(city.ownerId())&&r.obelisk().equals(city.obeliskId())&&r.pos().equals(city.obeliskPos())
                 &&r.dimension().equals(city.dimension().location().toString())
                 &&city.id().equals(data.claimOwner(ClaimPos.at(city.dimension(),city.obeliskPos())));
@@ -275,7 +287,7 @@ public final class WarfareService {
         List<ServerPlayer> attackers=new ArrayList<>(),defenders=new ArrayList<>(),viewers=new ArrayList<>();
         for (var p:nearby) {
             try {
-                Kingdom own=data.playerKingdom(p.getUUID()); if (own==null) continue;
+                var own=data.playerPolity(p.getUUID()); if (own==null) continue;
                 boolean attack=own.id().equals(r.attacker()),defend=own.id().equals(r.defender()); if (!attack&&!defend) continue;
                 viewers.add(p);
                 if (p.isCreative()||p.distanceToSqr(Vec3.atCenterOf(r.pos()))>WarfareConfig.CAPTURE_RADIUS*WarfareConfig.CAPTURE_RADIUS) continue;
@@ -294,7 +306,7 @@ public final class WarfareService {
             String anchor=obelisk(r);
             if (anchor.equals("missing")) { finish(r,State.INVALID); continue; }
             if (r.state()==State.PREPARING&&now>=r.readyAt()) {
-                r=r.update(State.ACTIVE,r.readyAt(),r.endsAt(),0,r.progress(),0,r.breached()); store(r); notify(r,"active");
+                r=r.update(State.ACTIVE,r.readyAt(),r.endsAt(),0,r.progress(),0,r.breached()); store(r); notify(r,"active"); KingdomManagementServer.invalidate(kingdoms.server());
             }
             Presence current=sample(r); presence.put(r.id(),current);
             if (anchor.equals("unloaded")&&r.defenseProgress()>0) {
@@ -325,35 +337,44 @@ public final class WarfareService {
     private void notify(ObjectiveRecord r,String event) {
         Component message=ChatUi.text("warfare.regnum-nations.notification."+event,kingdomName(r.attacker()),kingdomName(r.defender()),cityName(r.city()),
                 text("state."+r.state().name().toLowerCase(Locale.ROOT)),java.time.Instant.ofEpochMilli(r.readyAt()).toString());
-        Set<UUID> members=new HashSet<>(data.kingdomMembers(r.attacker())); members.addAll(data.kingdomMembers(r.defender()));
+        Set<UUID> members=new HashSet<>(data.polityMembers(r.attacker())); members.addAll(data.polityMembers(r.defender()));
         // Membership UUID lookup only, never a repeating full-server player scan.
         for (UUID id:members) { var player=kingdoms.server().getPlayerList().getPlayer(id); if (player!=null) ChatUi.notify(player, message,false); }
     }
-    private String kingdomName(UUID id) { var k=data.byId(id); return k==null?id.toString():k.name().display(); }
+    private String kingdomName(UUID id) { var k=data.polity(id); return k==null?id.toString():k.name().display(); }
     private String cityName(UUID id) { var city=data.settlement(id); return city==null?id.toString():city.name().display(); }
     private static long seconds(long at,long now) { return Math.max(0,(at-now+999)/1000); }
     private static Component text(String key,Object... args) { return Component.translatable("warfare.regnum-nations."+key,args); }
     private Snapshot view(ServerPlayer player,Request request,String result,boolean success) throws FoundingException,Failure {
         kingdoms.validatePlayer(player); requireAvailable();
-        var own=data.playerKingdom(player.getUUID());
-        if (own==null||!KingdomPermissions.allows(data,own.id(),player.getUUID(),VIEW_WARFARE)) throw new Failure("permission");
+        var own=data.playerPolity(player.getUUID());
+        if (own==null||!data.polityAllows(own.id(),player.getUUID(),VIEW_WARFARE)) throw new Failure("permission");
         Set<KingdomPermission> permissions=EnumSet.noneOf(KingdomPermission.class);
         for (var permission:List.of(VIEW_WARFARE,DECLARE_SIEGE,MANAGE_WAR_OBJECTIVES,NEGOTIATE_PEACE,DECLARE_WAR))
-            if (KingdomPermissions.allows(data,own.id(),player.getUUID(),permission)) permissions.add(permission);
+            if (data.polityAllows(own.id(),player.getUUID(),permission)) permissions.add(permission);
         List<Entry> rows=new ArrayList<>(); long now=System.currentTimeMillis();
-        if (request.tab()==Tab.DECLARATION) {
+        if (request.tab()==Tab.CLAIMS) {
+            for (var claim:data.politicalClaims.involvingOrAt(own.id(),null)) {
+                if (!own.id().equals(claim.claimant())||claim.expiresAt()!=0&&claim.expiresAt()<=now) continue;
+                var war=war(own.id(),claim.owner());
+                if (war==null) continue;
+                rows.add(new Entry(claim.id(),claim.id(),war.id(),claim.city(),own.id(),claim.owner(),cityName(claim.city()),
+                        own.name().display(),kingdomName(claim.owner()),null,null,0,0,0,0,0,0,0,0,"",0,0,claimCoordinates(claim),
+                        false,0,0,"",null,false));
+            }
+        } else if (request.tab()==Tab.DECLARATION) {
             UUID defender=request.city();
-            if (defender!=null&&!defender.equals(own.id())&&data.byId(defender)!=null) {
+            if (defender!=null&&!defender.equals(own.id())&&data.polity(defender)!=null) {
                 var relation=data.diplomacy.get(new DiplomacyData.Pair(own.id(),defender));
                 if (relation==null||relation.relation()==DiplomacyData.Relation.NEUTRAL||relation.relation()==DiplomacyData.Relation.HOSTILE)
-                    for (var city:data.settlements().stream().filter(c -> defender.equals(c.sovereign()))
+                    for (var city:data.settlements().stream().filter(c -> defender.equals(legalPolity(c)))
                             .sorted(Comparator.comparing((Settlement c) -> c.name().key()).thenComparing(Settlement::id)).toList()) {
                         if (data.warfare.active(city.id())!=null||data.warfare.occupation(city.id())!=null) continue;
                         String reason="";
                         try { data.validatePeaceTransfer(city,own.id()); }
                         catch (FoundingException error) { reason=error.translationKey(); }
                         rows.add(new Entry(null,relation==null?null:relation.revision(),defender,city.id(),own.id(),defender,city.name().display(),
-                                own.name().display(),kingdomName(defender),null,null,0,0,0,0,0,0,0,0,"",0,0,"",false,0,0,reason,null,
+                                own.name().display(),kingdomName(defender),city.sovereign()==null?Objective.SUBJUGATE_CITY:null,null,0,0,0,0,0,0,0,0,"",0,0,"",false,0,0,reason,null,
                                 data.politicalClaims.targetsCity(own.id(),city.id(),now)));
                     }
             }
@@ -367,22 +388,32 @@ public final class WarfareService {
                     if (invitation!=null&&invitation.type()!=DiplomacyData.ProposalType.PEACE) invitation=null;
                     var terms=invitation==null?null:data.warfare.terms(invitation.id());
                     var target=terms==null?null:data.warfare.get(terms.objective());
-                    PeaceOffer offer=invitation==null?null:new PeaceOffer(invitation.sender(),
-                            terms==null?PeaceOutcome.WHITE_PEACE:terms.term()==SettlementTerm.CEDE_CITY?PeaceOutcome.CESSION:PeaceOutcome.INDEPENDENCE,
-                            terms==null||terms.term()!=SettlementTerm.CEDE_CITY||target==null?"":kingdomName(target.attacker()),
+                    var claim=terms!=null&&terms.term()==SettlementTerm.WAIVE_CLAIM?data.politicalClaims.demand(terms.objective()):null;
+                    var outcome=terms==null?PeaceOutcome.WHITE_PEACE:switch (terms.term()) {
+                        case CEDE_CITY -> PeaceOutcome.CESSION;
+                        case INDEPENDENCE -> PeaceOutcome.INDEPENDENCE;
+                        case WAIVE_CLAIM -> PeaceOutcome.CLAIM_WAIVER;
+                    };
+                    UUID city=target!=null?target.city():claim==null?null:claim.city();
+                    PeaceOffer offer=invitation==null?null:new PeaceOffer(invitation.sender(),outcome,
+                            claim!=null?claimCoordinates(claim):terms==null||terms.term()!=SettlementTerm.CEDE_CITY||target==null?"":kingdomName(target.attacker()),
                             invitation.expiresAt(),terms==null?WarfareConfig.truceSeconds:terms.truceSeconds());
                     rows.add(new Entry(invitation==null?null:invitation.id(),item.getValue().revision(),war.id(),
-                            target==null?null:target.city(),attacker,defender,target==null?"":cityName(target.city()),
+                            city,attacker,defender,city==null?"":cityName(city),
                             kingdomName(attacker),kingdomName(defender),null,null,war.declaredAt(),0,0,0,0,0,0,0,"",0,0,"",false,0,0,"",offer,false));
-                } else for (var city:data.settlements()) if (city.sovereign()!=null&&(city.sovereign().equals(own.id())||city.sovereign().equals(other))) {
+                } else for (var city:data.settlements()) if (legalPolity(city).equals(own.id())||legalPolity(city).equals(other)) {
                     if (data.warfare.active(city.id())!=null||data.warfare.occupation(city.id())!=null) continue;
-                    boolean defense=city.sovereign().equals(own.id()); UUID attacker=defense?other:own.id(),defender=city.sovereign();
+                    boolean defense=legalPolity(city).equals(own.id()); UUID attacker=defense?other:own.id(),defender=legalPolity(city);
                     rows.add(new Entry(null,data.warfare.cityRevision(city.id()),war.id(),city.id(),attacker,defender,city.name().display(),kingdomName(attacker),kingdomName(defender),null,null,0,0,0,0,0,0,0,0,"",0,0,"",false,0,0,"",null,false));
                 }
             }
             rows.sort(Comparator.comparing(Entry::attackerName).thenComparing(Entry::cityName).thenComparing(Entry::war));
         } else {
-            var source=request.tab()==Tab.OCCUPATIONS?data.warfare.occupations():data.warfare.records();
+            var source=switch (request.tab()) {
+                case OCCUPATIONS -> data.warfare.occupations();
+                case HISTORY -> data.warfare.records();
+                default -> data.warfare.activeRecords();
+            };
             var records=source.stream().filter(r -> r.attacker().equals(own.id())||r.defender().equals(own.id()))
                     .filter(r -> request.tab()==Tab.HISTORY||request.tab()==Tab.OCCUPATIONS?r.completed():request.tab()==Tab.SIEGES?r.siege():!r.completed())
                     .sorted(Comparator.comparingLong(ObjectiveRecord::startedAt).reversed().thenComparing(ObjectiveRecord::id)).toList();
@@ -395,6 +426,10 @@ public final class WarfareService {
         int page=Math.clamp(request.page(),0,Math.max(0,(rows.size()-1)/6)),start=page*6;
         return new Snapshot(request.sequence(),own.id(),request.tab(),page,rows.size(),rows.subList(start,Math.min(rows.size(),start+6)),permissions,result,success);
     }
+    private static String claimCoordinates(PoliticalClaims.Demand claim) {
+        return claim.territory().x()+", "+claim.territory().z();
+    }
+
     private Entry entry(ObjectiveRecord r,long now) {
         var p=presence.get(r.id()); int attackers=p==null?0:p.attackers().size(),defenders=p==null?0:p.defenders().size();
         String participants="";
@@ -403,7 +438,7 @@ public final class WarfareService {
         boolean occupied=data.warfare.occupation(r.city())==r;
         String transferError="";
         if (occupied) {
-            try { data.validatePeaceTransfer(data.settlement(r.city()),r.attacker()); }
+            try { data.validatePeaceTransfer(data.settlement(r.city()),r.objective()==Objective.LIBERATE_CITY?null:r.attacker(),r.war()); }
             catch (FoundingException error) { transferError=error.translationKey(); }
         }
         return new Entry(r.id(),r.revision(),r.war(),r.city(),r.attacker(),r.defender(),cityName(r.city()),kingdomName(r.attacker()),kingdomName(r.defender()),r.objective(),r.state(),r.startedAt(),

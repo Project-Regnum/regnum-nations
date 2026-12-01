@@ -12,9 +12,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public final class WarfarePayloads {
     public static final int PAGE_SIZE=6;
     private WarfarePayloads() { }
-    public enum Tab { WARS, CITIES, OBJECTIVES, SIEGES, HISTORY, OCCUPATIONS, PEACE, DECLARATION }
-    public enum Action { VIEW, CAPTURE_OBJECTIVE, DEFEND_OBJECTIVE, PEACE_OBJECTIVE, DECLARE_SIEGE, WITHDRAW, CANCEL_OBJECTIVE, OFFER_CESSION, OFFER_INDEPENDENCE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, OFFER_WHITE_PEACE, DECLARE_CONQUEST, DECLARE_RECOVERY, DECLARE_LIBERATION, CAPITULATE }
-    public enum PeaceOutcome { WHITE_PEACE, CESSION, INDEPENDENCE }
+    public enum Tab { WARS, CITIES, OBJECTIVES, SIEGES, HISTORY, OCCUPATIONS, PEACE, DECLARATION, CLAIMS }
+    public enum Action { VIEW, CAPTURE_OBJECTIVE, DEFEND_OBJECTIVE, PEACE_OBJECTIVE, DECLARE_SIEGE, WITHDRAW, CANCEL_OBJECTIVE, OFFER_CESSION, OFFER_INDEPENDENCE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, OFFER_WHITE_PEACE, DECLARE_CONQUEST, DECLARE_RECOVERY, DECLARE_LIBERATION, CAPITULATE, OFFER_WAIVER }
+    public enum PeaceOutcome { WHITE_PEACE, CESSION, INDEPENDENCE, CLAIM_WAIVER }
     public record PeaceOffer(UUID sender, PeaceOutcome outcome, String sovereign, long expiresAt, int truceSeconds) { }
     public record Entry(UUID id, UUID revision, UUID war, UUID city, UUID attacker, UUID defender,
             String cityName, String attackerName, String defenderName, Objective objective, State state,

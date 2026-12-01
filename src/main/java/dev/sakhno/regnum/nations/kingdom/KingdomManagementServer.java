@@ -27,6 +27,7 @@ public final class KingdomManagementServer {
         PayloadTypeRegistry.playC2S().register(Found.TYPE, Found.CODEC);
         PayloadTypeRegistry.playC2S().register(Request.TYPE, Request.CODEC);
         PayloadTypeRegistry.playS2C().register(State.TYPE, State.CODEC);
+        PayloadTypeRegistry.playS2C().register(OverviewDetails.TYPE,OverviewDetails.CODEC);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SESSIONS.remove(handler.player.getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SESSIONS.clear());
         ServerPlayNetworking.registerGlobalReceiver(Found.TYPE, (request, context) -> {
@@ -52,6 +53,10 @@ public final class KingdomManagementServer {
             }
             ClaimPos selected = request.action() == Action.VIEW ? null : new ClaimPos(
                     ResourceKey.create(Registries.DIMENSION, request.dimension()), request.x(), request.z());
+            if (request.action()==Action.INSPECT&&!PoliticalMapServer.inSnapshotArea(player,selected)) {
+                send(player,error(request.sequence(),"ui.regnum-nations.outside_atlas"));
+                return;
+            }
             String result = "";
             boolean success = false;
             try {
@@ -155,7 +160,40 @@ public final class KingdomManagementServer {
     }
     private static boolean send(ServerPlayer player, State state) {
         if (player.connection == null || !ServerPlayNetworking.canSend(player, State.TYPE)) return false;
-        ServerPlayNetworking.send(player, state);
+        ServerPlayNetworking.send(player,state);
+        if (state.city()!=null&&state.selection()==null&&PoliticalSession.allows(player)&&ServerPlayNetworking.canSend(player,OverviewDetails.TYPE))
+            sendOverviewDetails(player,state);
         return true;
+    }
+    private static void sendOverviewDetails(ServerPlayer player,State state) {
+        var data=KingdomService.get(player.getServer()).data();
+        var city=data.settlement(state.city().id());
+        if (city==null) return;
+        var country=data.sovereign(city);
+        var cities=country==null?java.util.List.of(city):data.settlements().stream().filter(s -> country.id().equals(s.sovereign())).toList();
+        int cityCount=cities.size();
+        int citizenCount=cities.stream().mapToInt(c -> data.citizens(c.id()).size()).sum();
+        var charter=country==null?null:data.governance.charter(country.id());
+        var capital=country==null?null:data.settlement(country.capitalSettlementId());
+        String form=charter==null?"":charter.form.name().toLowerCase(Locale.ROOT);
+        String election=charter!=null&&charter.form==Governance.Form.REPUBLIC&&charter.stage!=null?charter.stage.name().toLowerCase(Locale.ROOT):"";
+        long day=election.isEmpty()?0:Math.ceilDiv(charter.deadline,24000);
+        int wars=0,sieges=0,proposals=0;
+        try {
+            var own=data.playerPolity(player.getUUID());
+            if (own!=null) {
+                for (var record:data.diplomacy.entries().entrySet()) {
+                    if (!record.getKey().contains(own.id())) continue;
+                    var relation=record.getValue();
+                    if (relation.war()!=null) wars++;
+                    var invitation=relation.invitation();
+                    if (invitation!=null&&own.id().equals(invitation.recipient())&&invitation.expiresAt()>System.currentTimeMillis()
+                            &&data.polityAllows(own.id(),player.getUUID(),invitation.type().permission())) proposals++;
+                }
+                sieges=(int)data.warfare.activeRecords().stream().filter(o -> o.siege()&&(o.attacker().equals(own.id())||o.defender().equals(own.id()))).count();
+            }
+        } catch (FoundingException ignored) { /* Ambiguous membership exposes no diplomatic notifications. */ }
+        ServerPlayNetworking.send(player,new OverviewDetails(state.sequence(),city.id(),form,capital==null?"":capital.name().display(),
+                cityCount,citizenCount,wars,sieges,proposals,election,day));
     }
 }

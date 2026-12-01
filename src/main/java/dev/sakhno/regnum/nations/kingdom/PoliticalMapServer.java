@@ -17,6 +17,11 @@ import net.minecraft.server.level.ServerLevel;
 public final class PoliticalMapServer {
     private static int radius = 32;
     private static final Map<UUID, Long> LAST_REQUEST = new HashMap<>();
+    static boolean inSnapshotArea(net.minecraft.server.level.ServerPlayer player,ClaimPos pos) {
+        var center=player.chunkPosition();
+        return player.level().dimension().equals(pos.dimension())
+                &&Math.abs((long)pos.x()-center.x)<=radius&&Math.abs((long)pos.z()-center.z)<=radius;
+    }
     public static void initialize() {
         // Preserve existing server radius settings across the branding rename.
         Path config = FabricLoader.getInstance().getConfigDir().resolve("project-reigns-map.properties");
@@ -86,13 +91,13 @@ public final class PoliticalMapServer {
                 }
                 // Military data refers only to cities already visible in this snapshot and to participants of their war.
                 if (data.warfare.available()&&data.diplomacy.available()&&PoliticalSession.allows(player)) {
-                    Kingdom own;
-                    try { own=data.playerKingdom(player.getUUID()); } catch (FoundingException ambiguous) { own=null; }
+                    KingdomSavedData.Polity own;
+                    try { own=data.playerPolity(player.getUUID()); } catch (FoundingException ambiguous) { own=null; }
                     if (own!=null) for (UUID city:marked.stream().sorted().toList()) {
                         var occupation=data.warfare.occupation(city);
                         var objective=occupation==null?data.warfare.active(city):occupation;
                         if (objective==null||!own.id().equals(objective.attacker())&&!own.id().equals(objective.defender())) continue;
-                        var attacker=data.byId(objective.attacker());
+                        var attacker=data.polity(objective.attacker());
                         if (attacker==null) continue;
                         var phase=occupation!=null?AtlasPayloads.MilitaryStatus.OCCUPIED
                                 :objective.state()==WarfareData.State.ACTIVE?AtlasPayloads.MilitaryStatus.ACTIVE

@@ -39,6 +39,7 @@ public final class PoliticalMapServer {
         PayloadTypeRegistry.playS2C().register(AtlasPayloads.DungeonChange.TYPE, AtlasPayloads.DungeonChange.CODEC);
         PayloadTypeRegistry.playS2C().register(AtlasPayloads.Session.TYPE, AtlasPayloads.Session.CODEC);
         PayloadTypeRegistry.playS2C().register(AtlasPayloads.Markers.TYPE, AtlasPayloads.Markers.CODEC);
+        PayloadTypeRegistry.playS2C().register(AtlasPayloads.MilitaryLayer.TYPE,AtlasPayloads.MilitaryLayer.CODEC);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (ServerPlayNetworking.canSend(handler.player, AtlasPayloads.Session.TYPE))
                 ServerPlayNetworking.send(handler.player, new AtlasPayloads.Session(AtlasWorldIdentity.get(server)));
@@ -56,6 +57,7 @@ public final class PoliticalMapServer {
             var center = player.chunkPosition();
             var cells = new ArrayList<Cell>();
             var markers = new ArrayList<AtlasPayloads.CityMarker>();
+            var military=new ArrayList<AtlasPayloads.MilitaryMarker>();
             int status = 0;
             try {
                 var data = KingdomService.get(context.server()).data();
@@ -82,10 +84,29 @@ public final class PoliticalMapServer {
                     markers.add(new AtlasPayloads.CityMarker(city.id(), city.obeliskPos(),
                             sovereign != null && sovereign.capitalSettlementId().equals(city.id())));
                 }
+                // Military data refers only to cities already visible in this snapshot and to participants of their war.
+                if (data.warfare.available()&&data.diplomacy.available()&&PoliticalSession.allows(player)) {
+                    Kingdom own;
+                    try { own=data.playerKingdom(player.getUUID()); } catch (FoundingException ambiguous) { own=null; }
+                    if (own!=null) for (UUID city:marked.stream().sorted().toList()) {
+                        var occupation=data.warfare.occupation(city);
+                        var objective=occupation==null?data.warfare.active(city):occupation;
+                        if (objective==null||!own.id().equals(objective.attacker())&&!own.id().equals(objective.defender())) continue;
+                        var attacker=data.byId(objective.attacker());
+                        if (attacker==null) continue;
+                        var phase=occupation!=null?AtlasPayloads.MilitaryStatus.OCCUPIED
+                                :objective.state()==WarfareData.State.ACTIVE?AtlasPayloads.MilitaryStatus.ACTIVE
+                                :objective.state()==WarfareData.State.PREPARING?AtlasPayloads.MilitaryStatus.PREPARING:AtlasPayloads.MilitaryStatus.PLANNED;
+                        military.add(new AtlasPayloads.MilitaryMarker(city,phase,attacker.name().display(),objective.readyAt(),objective.endsAt()));
+                        if (military.size()==128) break;
+                    }
+                }
             } catch (FoundingException e) { status = 2; }
             ServerPlayNetworking.send(player, new Snapshot(request.sequence(), dimension.location(), center.x, center.z, radius, status, List.copyOf(cells)));
             if (ServerPlayNetworking.canSend(player, AtlasPayloads.Markers.TYPE))
                 ServerPlayNetworking.send(player, new AtlasPayloads.Markers(request.sequence(), dimension.location(), markers));
+            if (ServerPlayNetworking.canSend(player,AtlasPayloads.MilitaryLayer.TYPE))
+                ServerPlayNetworking.send(player,new AtlasPayloads.MilitaryLayer(request.sequence(),dimension.location(),military));
             // Keep the wire format and clear any markers cached by older clients.
             if (ServerPlayNetworking.canSend(player, AtlasPayloads.DungeonMarkers.TYPE)) {
                 ServerPlayNetworking.send(player,

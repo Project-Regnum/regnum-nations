@@ -28,7 +28,8 @@ public final class PoliticalMapScreen extends RoyalScreen {
     private KingdomManagementPayloads.Selection details;
     private UUID ownSettlement;
     private UUID viewedCity;
-    private RoyalButton territoryAction;
+    private RoyalButton territoryAction,selectedContext;
+    private final Map<UUID,AtlasPayloads.MilitaryMarker> military=new HashMap<>();
     private Button refreshButton;
     private RoyalControlButton modeButton;
     private RoyalControlButton layersButton;
@@ -88,7 +89,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
             manageMode = !manageMode;
             modeButton.setMessage(KingdomUi.text(manageMode ? "mode_manage" : "mode_view"));
             modeButton.selected(true);
-            feedback = Component.empty(); updateActions();
+            feedback = Component.empty(); updateActions(); updateContext();
         }));
         modeButton.selected(true);
         modeButton.setTooltip(Tooltip.create(KingdomUi.text("mode_hint")));
@@ -97,6 +98,9 @@ public final class PoliticalMapScreen extends RoyalScreen {
                 b -> sendDetails(releasing() ? Action.UNCLAIM : Action.CLAIM)));
         territoryAction.active = false; territoryAction.visible = manageMode;
         territoryAction.style(releasing()?ButtonStyle.DANGER:ButtonStyle.PRIMARY);
+        selectedContext=addRenderableWidget(new RoyalControlButton(width-MARGIN-actionWidth*(manageMode?2:1)-GAP,inspectorY+2,actionWidth,
+                text("open_city"),Icon.NONE,false,b -> openSelectionContext()));
+        updateContext();
         // Keep the zoom tools close together, with wider space between functional groups.
         int groupGap=GAP+2,zoomGap=2;
         int flexibleWidth=width-MARGIN*2-CONTROL*3-groupGap*2-zoomGap*2;
@@ -120,8 +124,8 @@ public final class PoliticalMapScreen extends RoyalScreen {
                 .setTooltip(Tooltip.create(KingdomUi.text("map_keyboard")));
         toolX+=fitWidth+groupGap;
         layersButton=addRenderableWidget(new RoyalControlButton(toolX,toolbarY,layersWidth,text("layers"),Icon.LAYERS,false,b -> {
-            layer=(layer+1)%3;
-            updateLayerButton();
+            layer=(layer+1)%4;
+            updateLayerButton(); updateContext();
         }));
         updateLayerButton();
         addRenderableWidget(new RoyalControlButton(width-MARGIN-CONTROL,MARGIN,CONTROL,text("back"),Icon.CLOSE,true,b -> onClose()))
@@ -142,7 +146,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
         if (System.currentTimeMillis()-lastMapRequest < 550) { refreshDue = true; return; }
         refreshDue = false; lastMapRequest = System.currentTimeMillis();
         sequence = KingdomUi.nextSequence();
-        requested = System.currentTimeMillis(); state = "loading"; snapshot = null; cells.clear(); cityMarkers=List.of();
+        requested = System.currentTimeMillis(); state = "loading"; snapshot = null; cells.clear(); cityMarkers=List.of(); military.clear(); updateContext();
         clearDungeonMarkers();
         requestedDimension = minecraft.level.dimension().location();
         if (fitNextSnapshot) {
@@ -162,6 +166,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
         for (Cell c : data.cells()) {
             cells.put(key(c.x(), c.z()), c);
         }
+        updateContext();
         if (fitNextSnapshot) fitClaims();
         fitNextSnapshot = true;
         state = data.status() == 2 ? "error" : data.cells().isEmpty() ? "empty" : data.status() == 1 ? "truncated" : "ready";
@@ -175,11 +180,42 @@ public final class PoliticalMapScreen extends RoyalScreen {
             return cell!=null && cell.owner().equals(marker.city());
         }).toList();
     }
+    public void acceptMilitary(AtlasPayloads.MilitaryLayer data) {
+        if (data.sequence()!=sequence||snapshot==null||!data.dimension().equals(snapshot.dimension())) return;
+        military.clear();
+        for (var marker:data.markers()) military.put(marker.city(),marker);
+        updateContext();
+    }
+    private AtlasPayloads.MilitaryMarker selectedMilitary() {
+        Cell cell=cells.get(key(selectedX,selectedZ));
+        return cell==null?null:military.get(cell.owner());
+    }
+    private void updateContext() {
+        if (selectedContext==null) return;
+        int w=selectedContext.getWidth();
+        selectedContext.setX(width-MARGIN-(manageMode?w*2+GAP:w));
+        selectedContext.visible=selected&&cells.containsKey(key(selectedX,selectedZ));
+        selectedContext.setMessage(text(layer==3&&selectedMilitary()!=null?"open_military":"open_city"));
+    }
+    private void openSelectionContext() {
+        Cell cell=cells.get(key(selectedX,selectedZ));
+        if (cell==null) return;
+        var marker=selectedMilitary();
+        if (layer==3&&marker!=null) {
+            minecraft.setScreen(new WarfareScreen(this,marker.city(),
+                    marker.status()==AtlasPayloads.MilitaryStatus.OCCUPIED?dev.sakhno.regnum.nations.networking.WarfarePayloads.Tab.OCCUPATIONS
+                    :marker.status()==AtlasPayloads.MilitaryStatus.PLANNED?dev.sakhno.regnum.nations.networking.WarfarePayloads.Tab.OBJECTIVES
+                    :dev.sakhno.regnum.nations.networking.WarfarePayloads.Tab.SIEGES));
+            return;
+        }
+        var city=new KingdomManagementScreen(null,this);
+        city.inspectCity(cell.owner()); minecraft.setScreen(city);
+    }
     public void invalidate() {
         if (parent!=null) parent.invalidate();
         management=null; ownSettlement=null; details=null;
         detailsSequence=KingdomUi.nextSequence(); detailsRequested=0; actionPending=false; needsDetails=true;
-        sequence=KingdomUi.nextSequence(); snapshot=null; cells.clear(); cityMarkers=List.of();
+        sequence=KingdomUi.nextSequence(); snapshot=null; cells.clear(); cityMarkers=List.of(); military.clear(); updateContext();
         clearDungeonMarkers();
         state="loading"; fitNextSnapshot=false; refreshDue=true;
         feedback=Component.empty(); actionFailed=false; updateActions();
@@ -444,6 +480,13 @@ public final class PoliticalMapScreen extends RoyalScreen {
                 g.fill(l+1,t+1,l+2,Math.min(b-1,t+5),GOLD);
             }
         }
+        if (layer==3) for (Tile tile:tiles) {
+            var marker=military.get(tile.cell().owner());
+            if (marker==null) continue;
+            int l=tile.left(),t=tile.top(),r=tile.right(),b=tile.bottom();
+            int color=marker.status()==AtlasPayloads.MilitaryStatus.OCCUPIED?0xaac3608c:marker.status()==AtlasPayloads.MilitaryStatus.ACTIVE?0xaafa6156:0xaad4a650;
+            for (int stripe=t+1;stripe<b-1;stripe+=4) g.fill(l+1,stripe,r-1,stripe+1,color);
+        }
         int currentL=(int)Math.floor(ox+pos.x*zoom),currentT=(int)Math.floor(oz+pos.z*zoom);
         outline(g,currentL,currentT,(int)Math.floor(ox+(pos.x+1)*zoom),(int)Math.floor(oz+(pos.z+1)*zoom),GOLD);
         if (selected && selectedDimension.equals(minecraft.level.dimension().location())) {
@@ -604,7 +647,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
                 && minecraft.player.chunkPosition().x == selectedX && minecraft.player.chunkPosition().z == selectedZ;
     }
     private void select(int x,int z) {
-        selected = true; selectedX = x; selectedZ = z; selectedDimension = minecraft.level.dimension().location();
+        selected = true; selectedX = x; selectedZ = z; updateContext(); selectedDimension = minecraft.level.dimension().location();
         details = null; needsDetails = true; detailsRequested = 0; feedback = Component.empty(); actionFailed=false;
     }
     private void sendDetails(Action action) {
@@ -682,16 +725,21 @@ public final class PoliticalMapScreen extends RoyalScreen {
             if (!details.owner().isEmpty()) line=line.copy().append("\n").append(details.sovereign()==null?KingdomUi.text("independent_city"):KingdomUi.text("sovereign_kingdom",details.politicalName()));
             line=line.copy().append("\n").append(KingdomUi.text("adjacency",KingdomUi.text(details.adjacent()?"yes":"no")));
         }
+        var marker=selectedMilitary();
+        if (marker!=null) line=line.copy().append("\n").append(text("military."+marker.status().name().toLowerCase(Locale.ROOT),marker.attacker()));
         return line.copy().append("\n").append(selectionMessage()).append("\n\n").append(KingdomUi.text("map_keyboard"));
     }
     private void renderSelection(GuiGraphics g) {
         int inspectorX=MARGIN+GAP;
         AtlasGraphics.divider(g,MARGIN+4,inspectorY-4,width-(MARGIN+4)*2);
         Component line=selected?KingdomUi.text("chunk_owner",selectedX,selectedZ,selectedOwner()):KingdomUi.text("select_chunk");
-        int lineWidth=manageMode?territoryAction.getX()-GAP-inspectorX:width-inspectorX*2-16;
+        int lineWidth=selectedContext.visible?selectedContext.getX()-GAP-inspectorX
+                :manageMode?territoryAction.getX()-GAP-inspectorX:width-inspectorX*2-16;
         g.drawString(font,ellipsize(font,line,lineWidth),inspectorX,inspectorY+4,INK,false);
         Component political=details==null?selectedOwner():details.owner().isEmpty()?Component.empty():details.sovereign()==null?KingdomUi.text("independent_city"):
                 KingdomUi.text("sovereign_kingdom",details.politicalName());
+        var marker=selectedMilitary();
+        if (layer==3&&marker!=null) political=text("military."+marker.status().name().toLowerCase(Locale.ROOT),marker.attacker());
         // Feedback stays visible; instructions and action restrictions are available on hover and via narration.
         boolean hasFeedback=!feedback.getString().isEmpty();
         g.drawString(font,ellipsize(font,hasFeedback?feedback:political,lineWidth),inspectorX,inspectorY+4+LINE,hasFeedback?(actionFailed?ERROR:GOLD):MUTED,false);

@@ -1,4 +1,5 @@
 # Regnum Nations
+[Sovereignty & Conquest 0.14](docs/sovereignty-conquest-v0.14.md)
 
 [Governments, elections, councils and city administration](docs/governance.md)
 
@@ -70,7 +71,7 @@ binding stay compatible. `/regnum` is canonical; `/regnum help` opens paginated 
 `/nations` and `/reigns` remain compatibility redirects for scripts and saved command
 blocks. Presentation assets and Java packages use the Regnum Nations name.
 See the [migration contract and upgrade steps](docs/rename-migration.md) before
-upgrading a player world. Build output is `build/libs/regnum-nations-0.13.0.jar`.
+upgrading a player world. Build output is `build/libs/regnum-nations-0.14.0.jar`.
 
 See [chat components, commands, verification and changed files](docs/chat-ui-overhaul.md)
 for the canonical command and chat UI update.

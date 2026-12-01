@@ -80,6 +80,15 @@ public final class DiplomacyService {
     }
     /** Revision + proposal UUID reject replay and stale confirmations, including across restarts. */
     public void act(ServerPlayer player,Request request) throws FoundingException,Failure {
+        act(player,request,null,false);
+    }
+
+    void act(ServerPlayer player,Request request,WarfareData.PeaceTerms offered,boolean reviewed) throws FoundingException,Failure {
+        act(player,request,offered,reviewed,war -> { });
+    }
+
+    void act(ServerPlayer player,Request request,WarfareData.PeaceTerms offered,boolean reviewed,
+            java.util.function.Consumer<War> objective) throws FoundingException,Failure {
         kingdoms.validatePlayer(player); var data=data();
         Kingdom actor=data.playerKingdom(player.getUUID());
         if (actor==null) throw new Failure("permission");
@@ -97,11 +106,16 @@ public final class DiplomacyService {
         Relation relation=entry==null?Relation.NEUTRAL:entry.relation();
         long now=clock.getAsLong(),nextProposalAt=entry==null?0:entry.nextProposalAt();
         var kind=RELATION_CHANGED;
+        Runnable publishTransfer=() -> { };
         ProposalType type=proposal(request.action());
         if (type!=null) {
             if (invitation!=null||!type.valid(relation)) throw new Failure("conflict");
             if (now<nextProposalAt) throw new Failure("cooldown");
             invitation=new Invitation(UUID.randomUUID(),actor.id(),target,now,Math.addExact(now,lifetime.getAsLong()),player.getUUID(),type);
+            if (offered!=null) {
+                kingdoms.warfare().validatePeaceTerms(war,offered);
+                data.warfare.setTerms(invitation.id(),offered);
+            }
             nextProposalAt=Math.addExact(now,DiplomacyConfig.proposalCooldownMillis); kind=PROPOSED;
         } else switch (request.action()) {
             case ACCEPT,REJECT,CANCEL -> {
@@ -116,7 +130,22 @@ public final class DiplomacyService {
                         case ALLIANCE -> alliance=new Alliance(UUID.randomUUID(),now,Relation.ALLIED);
                         case NON_AGGRESSION -> alliance=new Alliance(UUID.randomUUID(),now,Relation.NON_AGGRESSION);
                         case END_ALLIANCE, END_NON_AGGRESSION -> alliance=null;
-                        case PEACE -> { war=null; declarations.clear(); }
+                        case PEACE -> {
+                            if (war!=null) {
+                                if (!data.warfare.available()) throw new Failure("unavailable");
+                                var terms=data.warfare.terms(invitation.id());
+                                if (terms!=null) {
+                                    if (!reviewed) throw new Failure("review_warfare");
+                                    var city=kingdoms.warfare().validatePeaceTerms(war,terms);
+                                    var occupation=data.warfare.occupation(city.id());
+                                    UUID recipient=terms.term()==WarfareData.SettlementTerm.CEDE_CITY?occupation.attacker():null;
+                                    publishTransfer=data.applyPeaceTransfer(city,recipient);
+                                }
+                                int truce=terms==null?WarfareConfig.truceSeconds:terms.truceSeconds();
+                                if (truce>0) data.warfare.truce(pair,now+truce*1000L);
+                            }
+                            war=null; declarations.clear();
+                        }
                     }
                     kind=ACCEPTED;
                 } else kind=request.action()==Action.REJECT?REJECTED:CANCELLED;
@@ -133,11 +162,30 @@ public final class DiplomacyService {
             case DECLARE_WAR -> {
                 // Existing treaties must first be ended by an accepted termination proposal.
                 if (relation!=Relation.NEUTRAL&&relation!=Relation.HOSTILE) throw new Failure("war_treaty");
-                war=new War(UUID.randomUUID(),now,actor.id()); declarations.clear(); invitation=null; kind=WAR_DECLARED;
+                if (!data.warfare.available()) throw new Failure("unavailable");
+                if (now<data.warfare.truceUntil(pair)) throw new Failure("truce");
+                war=new War(UUID.randomUUID(),now,actor.id()); objective.accept(war); declarations.clear(); invitation=null; kind=WAR_DECLARED;
             }
             default -> throw new Failure("conflict");
         }
         data.diplomacy.put(pair,alliance,declarations,invitation,war,nextProposalAt,kind);
+        publishTransfer.run();
+    }
+    void capitulate(ServerPlayer player,Pair pair,UUID warId,WarfareData.PeaceTerms terms) throws FoundingException,Failure {
+        kingdoms.validatePlayer(player);
+        var data=data();
+        var actor=data.playerKingdom(player.getUUID());
+        if (actor==null||!pair.contains(actor.id())||!KingdomPermissions.allows(data,actor.id(),player.getUUID(),KingdomPermission.NEGOTIATE_PEACE))
+            throw new Failure("permission");
+        var entry=current(data,pair);
+        if (entry==null||entry.war()==null||!entry.war().id().equals(warId)) throw new Failure("stale");
+        var city=kingdoms.warfare().validatePeaceTerms(entry.war(),terms);
+        var occupation=data.warfare.occupation(city.id());
+        if (!occupation.defender().equals(actor.id())) throw new Failure("permission");
+        var publish=data.applyPeaceTransfer(city,occupation.attacker());
+        if (terms.truceSeconds()>0) data.warfare.truce(pair,clock.getAsLong()+terms.truceSeconds()*1000L);
+        data.diplomacy.put(pair,null,Set.of(),null,null,entry.nextProposalAt(),CAPITULATED);
+        publish.run();
     }
     public State handle(ServerPlayer player,Request request) {
         String result=""; boolean success=false;
@@ -208,8 +256,10 @@ public final class DiplomacyService {
     }
     private void changed(Pair pair,DiplomacyData.Entry before,DiplomacyData.Entry after,DiplomacyEvents.Kind kind) {
         schedule(pair,before,false); schedule(pair,after,true);
+        if (before!=null&&before.invitation()!=null&&(after==null||!Objects.equals(after.invitation(),before.invitation())))
+            kingdoms.data().warfare.removeTerms(before.invitation().id());
         if (before!=null&&before.war()!=null&&(after==null||after.war()==null)) {
-            if (kind==ACCEPTED&&before.invitation()!=null&&before.invitation().type()==ProposalType.PEACE) kingdoms.warfare().peace(before.war().id());
+            if (kind==ACCEPTED||kind==CAPITULATED) kingdoms.warfare().peace(before.war().id());
             kingdoms.warfare().reconcile();
         }
         var data=kingdoms.data(); data.setDirty(); data.politicalChanged();
@@ -229,6 +279,7 @@ public final class DiplomacyService {
             case EXPIRED -> "expired";
             case REVOKED -> "revoked";
             case WAR_DECLARED -> "war";
+            case CAPITULATED -> "peace";
             case KINGDOM_DISSOLVED -> "dissolved";
             default -> "relation";
         };

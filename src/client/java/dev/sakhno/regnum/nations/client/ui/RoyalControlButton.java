@@ -9,6 +9,8 @@ import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 final class RoyalControlButton extends RoyalButton {
     enum Icon {
         NONE(),
+        CROWN(".#...#...#.", ".##..#..##.", ".###.#.###.", ".#########.",
+                "..#######..", "..#.#.#.#..", "..#######..", "..#######.."),
         REFRESH("..######...", ".##....##..", "##......##.", "##......##.", "##.....####",
                 "##......##.", "##.......#.", ".##........", "..##....##.", "...######.."),
         LAYERS(".....#.....", "...#####...", ".#########.", "...#####...", ".....#.....",
@@ -55,8 +57,8 @@ final class RoyalControlButton extends RoyalButton {
     }
     @Override protected void renderIndicator(GuiGraphics g,int accent) {
         if (layerState>=0) {
-            int left=getX()+getWidth()/2-7;
-            for (int i=0;i<3;i++) g.fill(left+i*5,getBottom()-3,left+i*5+4,getBottom()-1,
+            int left=getX()+getWidth()/2-9;
+            for (int i=0;i<4;i++) g.fill(left+i*5,getBottom()-3,left+i*5+4,getBottom()-1,
                     !active?AtlasGraphics.ETCH:i==layerState?GOLD:AtlasGraphics.ETCH);
         } else super.renderIndicator(g,accent);
     }

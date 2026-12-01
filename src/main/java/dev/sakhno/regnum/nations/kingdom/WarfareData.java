@@ -7,7 +7,7 @@ import net.minecraft.nbt.*;
 
 /** Independently versioned warfare extension. A single record owns objective, siege and terminal result. */
 public final class WarfareData {
-    public enum Objective { CAPTURE_CITY, DEFEND_CITY, NEGOTIATED_PEACE }
+    public enum Objective { CAPTURE_CITY, DEFEND_CITY, NEGOTIATED_PEACE, RECOVER_TERRITORY, LIBERATE_CITY }
     public enum State {
         PLANNED, PREPARING, ACTIVE, ATTACKER_VICTORY, DEFENDER_VICTORY, TIMEOUT, WAR_ENDED, PEACE, INVALID, CANCELLED;
         public boolean completed() { return ordinal()>=ATTACKER_VICTORY.ordinal(); }
@@ -25,6 +25,30 @@ public final class WarfareData {
                     next,startedAt,ready,end,finished,value,captureSeconds,defenseSeconds,defense,touched);
         }
     }
+    enum SettlementTerm { CEDE_CITY, INDEPENDENCE }
+    record PeaceTerms(UUID objective,SettlementTerm term,int truceSeconds) { }
+
+    private final Map<UUID,ObjectiveRecord> occupations=new HashMap<>();
+    private final Map<UUID,ObjectiveRecord> latest=new HashMap<>();
+    private final Map<UUID,Long> retryAt=new HashMap<>();
+    private final Map<UUID,PeaceTerms> terms=new HashMap<>();
+    private final Map<DiplomacyData.Pair,Long> truces=new HashMap<>();
+    ObjectiveRecord occupation(UUID city) { return occupations.get(city); }
+    Collection<ObjectiveRecord> occupations() { return List.copyOf(occupations.values()); }
+    PeaceTerms terms(UUID proposal) { return terms.get(proposal); }
+    void setTerms(UUID proposal,PeaceTerms value) { terms.put(proposal,value); }
+    void removeTerms(UUID proposal) { terms.remove(proposal); }
+    long retryAt(UUID city) { return retryAt.getOrDefault(city,0L); }
+    long truceUntil(DiplomacyData.Pair pair) { return truces.getOrDefault(pair,0L); }
+    void truce(DiplomacyData.Pair pair,long until) { truces.put(pair,until); }
+    void clearOccupation(UUID city) { occupations.remove(city); }
+    void clearOccupations(UUID war) { occupations.values().removeIf(r -> r.war().equals(war)); }
+    void recordOutcome(ObjectiveRecord record) {
+        put(record);
+        if (record.readyAt()>0) retryAt.put(record.city(),Math.max(record.completedAt(),record.endsAt())+WarfareConfig.cooldownSeconds*1000L);
+        if (record.pendingConquest()) occupations.put(record.city(),record);
+    }
+
     private final Map<UUID,ObjectiveRecord> records=new HashMap<>();
     private final Map<UUID,UUID> activeCities=new HashMap<>();
     private final Map<UUID,CompoundTag> extensions=new HashMap<>();
@@ -37,9 +61,8 @@ public final class WarfareData {
     ObjectiveRecord active(UUID city) { return records.get(activeCities.get(city)); }
     UUID cityRevision(UUID city) {
         var active=active(city); if (active!=null) return active.revision();
-        return records.values().stream().filter(r -> r.city().equals(city))
-                .max(Comparator.comparingLong(ObjectiveRecord::completedAt).thenComparingLong(ObjectiveRecord::startedAt).thenComparing(ObjectiveRecord::id))
-                .map(ObjectiveRecord::revision).orElse(new UUID(0,0));
+        var last=latest.get(city);
+        return last==null?new UUID(0,0):last.revision();
     }
     void put(ObjectiveRecord record) {
         ObjectiveRecord before=records.get(record.id());
@@ -49,10 +72,13 @@ public final class WarfareData {
             if (previous!=null&&!previous.equals(record.id())) throw new IllegalStateException("Duplicate city objective");
         } else activeCities.remove(record.city(),record.id());
         records.put(record.id(),record);
+        if (record.completed()) latest.merge(record.city(),record,(a,b) ->
+                Comparator.comparingLong(ObjectiveRecord::completedAt).thenComparingLong(ObjectiveRecord::startedAt)
+                        .thenComparing(ObjectiveRecord::id).compare(a,b)>0?a:b);
     }
     Tag save() {
         if (unreadable!=null) return unreadable.copy();
-        CompoundTag tag=root.copy(); tag.putInt("Version",1); ListTag list=new ListTag();
+        CompoundTag tag=root.copy(); tag.putInt("Version",2); ListTag list=new ListTag();
         for (var r:records.values().stream().sorted(Comparator.comparing(ObjectiveRecord::id)).toList()) {
             CompoundTag e=extensions.getOrDefault(r.id(),new CompoundTag()).copy();
             e.putUUID("Id",r.id()); e.putUUID("Revision",r.revision()); e.putUUID("War",r.war());
@@ -63,15 +89,40 @@ public final class WarfareData {
             e.putInt("Progress",r.progress()); e.putInt("CaptureSeconds",r.captureSeconds()); e.putInt("DefenseSeconds",r.defenseSeconds());
             e.putInt("DefenseProgress",r.defenseProgress()); e.putBoolean("Breached",r.breached()); list.add(e);
         }
-        tag.put("Objectives",list); return tag;
+        tag.put("Objectives",list);
+        ListTag occupied=new ListTag();
+        occupations.values().stream().sorted(Comparator.comparing(ObjectiveRecord::id)).forEach(r -> {
+            CompoundTag entry=new CompoundTag(); entry.putUUID("Objective",r.id()); occupied.add(entry);
+        });
+        tag.put("Occupations",occupied);
+        ListTag retries=new ListTag();
+        retryAt.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
+            CompoundTag entry=new CompoundTag(); entry.putUUID("City",e.getKey()); entry.putLong("Until",e.getValue()); retries.add(entry);
+        });
+        tag.put("SiegeCooldowns",retries);
+        ListTag offers=new ListTag();
+        terms.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
+            CompoundTag entry=new CompoundTag(); entry.putUUID("Proposal",e.getKey()); entry.putUUID("Objective",e.getValue().objective());
+            entry.putString("Term",e.getValue().term().name()); entry.putInt("TruceSeconds",e.getValue().truceSeconds()); offers.add(entry);
+        });
+        tag.put("PeaceTerms",offers);
+        ListTag ceasefires=new ListTag();
+        truces.entrySet().stream().sorted(Comparator.comparing((Map.Entry<DiplomacyData.Pair,Long> e) -> e.getKey().first())
+                .thenComparing(e -> e.getKey().second())).forEach(e -> {
+            CompoundTag entry=new CompoundTag(); entry.putUUID("First",e.getKey().first()); entry.putUUID("Second",e.getKey().second());
+            entry.putLong("Until",e.getValue()); ceasefires.add(entry);
+        });
+        tag.put("Truces",ceasefires);
+        return tag;
     }
     /** Malformed extensions disable warfare only and round-trip the exact original NBT. */
     void load(Tag raw) {
         if (raw==null) return;
         try {
-            if (!(raw instanceof CompoundTag tag)||!tag.contains("Version",Tag.TAG_INT)||tag.getInt("Version")!=1
+            if (!(raw instanceof CompoundTag tag)||!tag.contains("Version",Tag.TAG_INT)||(tag.getInt("Version")!=1&&tag.getInt("Version")!=2)
                     ||!(tag.get("Objectives") instanceof ListTag list)||!list.isEmpty()&&list.getElementType()!=Tag.TAG_COMPOUND)
                 throw new IllegalArgumentException("Unknown warfare format");
+            boolean legacy=tag.getInt("Version")==1;
             root=tag.copy(); Set<UUID> revisions=new HashSet<>();
             for (Tag item:list) {
                 CompoundTag e=(CompoundTag)item;
@@ -95,12 +146,47 @@ public final class WarfareData {
                         ||r.siege()&&(r.readyAt()<r.startedAt()||r.endsAt()<=r.readyAt())
                         ||r.pendingConquest()&&(r.progress()!=r.captureSeconds()||r.endsAt()<=r.readyAt())) throw new IllegalArgumentException("Invalid/duplicate warfare record");
                 net.minecraft.resources.ResourceLocation.parse(r.dimension());
+                // Old siege schedules predate UTC windows. Preserve the record and require a new declaration.
+                if (legacy&&r.siege()) r=r.update(State.CANCELLED,r.readyAt(),r.endsAt(),Math.max(1,r.startedAt()),r.progress(),0,r.breached());
                 put(r); extensions.put(r.id(),e.copy());
                 if (activeCities.size()>WarfareConfig.MAX_ACTIVE) throw new IllegalArgumentException("Too many active objectives");
             }
+            if (!legacy) {
+                for (Tag item:readList(tag,"Occupations")) {
+                    var r=records.get(((CompoundTag)item).getUUID("Objective"));
+                    if (r==null||!r.pendingConquest()||active(r.city())!=null||occupations.putIfAbsent(r.city(),r)!=null)
+                        throw new IllegalArgumentException("Invalid occupation");
+                }
+                for (Tag item:readList(tag,"SiegeCooldowns")) {
+                    var entry=(CompoundTag)item;
+                    if (retryAt.putIfAbsent(entry.getUUID("City"),readDeadline(entry))!=null) throw new IllegalArgumentException("Duplicate siege cooldown");
+                }
+                for (Tag item:readList(tag,"PeaceTerms")) {
+                    var entry=(CompoundTag)item; UUID objective=entry.getUUID("Objective");
+                    int truce=entry.getInt("TruceSeconds");
+                    if (!entry.contains("TruceSeconds",Tag.TAG_INT)||truce<0||truce>2592000||!records.containsKey(objective)
+                            ||terms.putIfAbsent(entry.getUUID("Proposal"),new PeaceTerms(objective,SettlementTerm.valueOf(entry.getString("Term")),truce))!=null)
+                        throw new IllegalArgumentException("Invalid peace terms");
+                }
+                for (Tag item:readList(tag,"Truces")) {
+                    var entry=(CompoundTag)item; var pair=new DiplomacyData.Pair(entry.getUUID("First"),entry.getUUID("Second"));
+                    if (truces.putIfAbsent(pair,readDeadline(entry))!=null) throw new IllegalArgumentException("Duplicate truce");
+                }
+            }
         } catch (RuntimeException failure) {
-            records.clear(); activeCities.clear(); extensions.clear(); unreadable=raw.copy();
+            records.clear(); activeCities.clear(); extensions.clear(); occupations.clear(); latest.clear();
+            terms.clear(); retryAt.clear(); truces.clear(); unreadable=raw.copy();
             RegnumNations.LOGGER.error("Invalid warfare data; warfare disabled, original NBT retained",failure);
         }
+    }
+    private static ListTag readList(CompoundTag tag,String key) {
+        if (!(tag.get(key) instanceof ListTag list)||!list.isEmpty()&&list.getElementType()!=Tag.TAG_COMPOUND)
+            throw new IllegalArgumentException("Invalid warfare list " + key);
+        return list;
+    }
+
+    private static long readDeadline(CompoundTag entry) {
+        if (!entry.contains("Until",Tag.TAG_LONG)||entry.getLong("Until")<=0) throw new IllegalArgumentException("Invalid warfare deadline");
+        return entry.getLong("Until");
     }
 }

@@ -30,14 +30,14 @@ final class AtlasWidgets {
         return tabs(font,x,y,width,selected,color,navigate,false);
     }
     static List<Button> tabs(Font font,int x,int y,int width,int selected,int color,IntConsumer navigate,boolean economy) {
-        String[] keys=economy?new String[]{"city_section","kingdom_section","territories","map_section","economy_section"}
-                :new String[]{"city_section","kingdom_section","territories","map_section"};
+        String[] keys=economy?new String[]{"city_section","kingdom_section","territories","map_section","economy_section","overview_section"}
+                :new String[]{"city_section","kingdom_section","territories","map_section","overview_section"};
         Component[] labels=java.util.Arrays.stream(keys).map(KingdomUi::text).toArray(Component[]::new);
         int[] widths=rowWidths(font,width,CONTROL,labels);
         int used=0;
         var tabs=new ArrayList<Button>();
         for (int i=0;i<keys.length;i++) {
-            final int index=i;
+            final int index=keys[i].equals("overview_section")?5:i;
             Component label=text(keys[i]);
             int w=widths[i];
             tabs.add(new Tab(x+used,y,w,label,i==selected,color,b -> navigate.accept(index)));

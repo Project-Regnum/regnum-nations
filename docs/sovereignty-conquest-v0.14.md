@@ -1,0 +1,56 @@
+# Sovereignty & Conquest 0.14
+
+Open Nations from the survival inventory or with `/regnum menu`. The overview links to city and state records, territory management, diplomacy, wars, Economy and the atlas. The M key opens the atlas directly. The military layer stripes scheduled and occupied cities while preserving the underlying sovereignty colors. A marker's status is sent only to members of its war, within the existing map snapshot. The map can open a selected city or military objective. Ordinary claims continue to use the existing town permissions and chunk checks.
+
+## War and siege
+
+In Diplomacy select a state, choose Declare War, then select a city and a goal. Conquest opens a city objective. Recovery uses an active political demand against that city. Liberation can end with the city's independence. After declaration, open Objectives and schedule the siege. Existing war commands remain available. The defender can mark the defense of one of its cities in Wars → Eligible Cities.
+
+The server announces the scheduled start in UTC. During the battle, authenticated living survival or adventure players count if they are within eight blocks of the obelisk and are current members of the attacking or defending kingdom. One defender contests any number of attackers. Attackers in uncontested control add one second of progress per 20 ticks. Uncontested defenders remove progress at the same rate. After the first attack, defenders who clear the progress and hold the objective for the configured time win. The attacker can withdraw and the deadline records a timeout. Progress pauses when the objective chunk is unloaded. Battle deadlines continue during downtime and a restart interrupts continuous defense. The vanilla server PvP setting and existing Nations permissions continue to govern combat and territory.
+
+## Siege configuration
+
+Use `config/regnum-nations-warfare.properties`. Times below are defaults for a small server. Place the window where both sides can usually play. The rules use UTC on the server, including for windows that cross midnight.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `windowStartUtc` | 17:00 | Opens the daily siege window. |
+| `windowSeconds` | 21600 | Six hours of eligible scheduled play. |
+| `minimumNoticeSeconds` | 43200 | At least 12 hours to organize defense. |
+| `preparationSeconds` | 43200 | Additional server-wide notice floor. The longer of the two floors applies. |
+| `siegeDurationSeconds` | 2700 | 45 minutes of active battle time. Each battle must fit fully inside its window. |
+| `captureSeconds` | 480 | Eight minutes of uncontested attack. |
+| `defenseHoldSeconds` | 60 | One minute of defense after reclaiming the objective. |
+| `repeatCooldownSeconds` | 172800 | Two days after the scheduled end or actual completion, whichever is later. |
+| `truceSeconds` | 172800 | Two days before the same states can declare war again. |
+
+Twelve hours of notice and eight minutes of control give a small defending group time to respond without making online presence a prerequisite for a siege. The 45-minute battle gives both sides time to reorganize after a fight. The repeat cooldown applies across opponents. An existing configuration's explicitly set durations still apply. Capture progress and the defense goal are frozen at objective creation. Start and end times are frozen at declaration.
+
+## Occupation and treaties
+
+A successful siege records an occupation. The city stays under its lawful state's sovereignty until a treaty is approved. Its municipal owner, roles, citizens, claim ownership, anchor, local political color, accounts and market identity retain the city's UUID. The atlas uses the new state's color after cession. After independence it uses the municipality's local color again. Former state officials keep their offices only if still eligible under that state's government. Territorial demands that no longer have a valid owner are removed by the existing territorial rules. Invalid municipal transfer or succession requests remain subject to the existing guards.
+
+From Wars → Occupation, an authorized representative can offer cession or independence for one city. From Wars → Peace, either side may offer white peace. Review the parties, city, destination, expiry and truce before ratifying. One offer is active per pair. Acceptance checks both officials' current permissions and the proposal revision. A defender can capitulate by ceding its occupied city to the occupying state. A treaty returns every other occupation. A capital can be occupied and released at peace. Cession or independence of the capital requires a separate capital procedure, and an incumbent whose citizenship would leave the state must transfer leadership before its city can be ceded.
+
+Nations commits the political changes, proposal consumption, war status and truce to one registry. On world save it writes and flushes a temporary file in the same directory, then replaces the registry with an atomic rename. Failed writes retain the last good file and keep the registry dirty for retry. Changes made since the last successful world save can be lost in a hard stop. Economic balances remain in their original scoped accounts. Bankruptcy, markets and private property are governed by Economy and the existing territory rules.
+
+## Migration
+
+Install matching client and server Nations JARs and an Economy JAR whose prelaunch lock approves that exact Nations artifact. Stop and back up the world and configuration before the first start. Test on a copy. Restore the backup with matching older JARs for rollback.
+
+The top-level registry schema remains unchanged. Warfare extension format 2 adds occupations, cooldowns, pending terms and truces. Format 1 victories stay in history. Format 1 active and preparing sieges are archived as cancelled because their deadlines predate the daily UTC window. Previously planned objectives can still be scheduled. Unknown or malformed Warfare formats are retained and warfare mutations fail closed. The political atlas has a new bounded military overlay payload and a versioned warfare response channel.
+
+## Audit of the 0.13 baseline
+
+| System | Baseline and remaining work |
+| --- | --- |
+| City and state founding | Eligible obelisk interactions already carry server-owned identity. The new overview links to city and state screens. Founding still starts at the obelisk. |
+| Citizenship and appointments | Existing city rosters, invitations and separate city and state permissions are reused. Contextual layouts outside the overview have their existing behavior. |
+| Monarchy, republic, council and elections | Existing server charters and governance UI are reused. Dedicated layout and full keyboard/scale review remain pending. |
+| Diplomacy, alliances and claims | Existing bilateral treaty and claim rules govern war eligibility. Recovery checks a real claim. The interstate directory is still state-oriented. |
+| Warfare and siege | Historical pending results were a dead end. Format 2 records live occupation, cession and independence. Independent-city wars, standalone claim renunciation and multi-city cession are outside the current implementation. |
+| Territory and protection | Claims retain city UUIDs. War grants objective presence and leaves block, container and Economy access checks in place. Mojang PvP and the Economy death-penalty setting still apply. |
+| Heraldry and atlas | Existing rendering and exploration cache are reused. The military layer adds status without sending terrain. Full map, locale and GUI scale validation remains pending. |
+| Economy | API v1 entity references and permissions are reused. Economy remains responsible for funds, taxes, NPCs and listings. Verify launch with the strict lock and live operations during cession. |
+| Server authorization and recovery | Existing gates recheck server authority. Installed Regnum Auth also gates Nations requests and siege presence. Disbanding either state during war is blocked. |
+| Persistence | Legacy UUIDs and unknown formats are retained. GameTests cover the treaty and migration boundaries. Crash and restart scenarios on the assembled multiplayer pack remain separate validation. |

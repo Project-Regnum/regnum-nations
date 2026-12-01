@@ -4,12 +4,21 @@ import dev.sakhno.regnum.nations.RegnumNations;
 import dev.sakhno.regnum.nations.api.v1.*;
 import static dev.sakhno.regnum.nations.api.v1.NationsEvents.Kind.*;
 import java.util.*;
+import java.io.File;
+import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -246,7 +255,7 @@ public final class KingdomSavedData extends SavedData {
      * Unknown warfare formats cannot prove that a city is safe to change. */
     void requireWarfareStable(UUID city) throws FoundingException {
         requireAvailable();
-        if (!warfare.available()||warfare.active(city)!=null) throw new FoundingException(WARFARE_CONFLICT);
+        if (!warfare.available()||warfare.active(city)!=null||warfare.occupation(city)!=null) throw new FoundingException(WARFARE_CONFLICT);
     }
     public record DeletedAnchor(UUID kingdom, ResourceKey<Level> dimension, BlockPos pos, UUID obelisk) { }
     record DeletedCityAnchor(ResourceKey<Level> dimension, BlockPos pos, UUID obelisk) { }
@@ -475,6 +484,27 @@ public final class KingdomSavedData extends SavedData {
         settlements.put(city.id(),city.withSovereign(kingdom)); pruneInvitations(); setDirty(); politicalChanged();
         entityChanged(CITY_JOINED_KINGDOM, before, PoliticalSnapshots.of(this, settlement(city.id())));
     }
+    void validatePeaceTransfer(Settlement city,UUID recipient) throws FoundingException {
+        requireAvailable();
+        if (city==null) throw new FoundingException(CITY_MISSING);
+        var state=sovereign(city);
+        if (state==null||recipient!=null&&byId(recipient)==null) throw new FoundingException(NO_KINGDOM);
+        if (state.capitalSettlementId().equals(city.id())) throw new FoundingException(CITY_IS_CAPITAL);
+        protectRuler(city);
+    }
+
+    Runnable applyPeaceTransfer(Settlement city,UUID recipient) {
+        var before=PoliticalSnapshots.of(this,city);
+        var after=city.withSovereign(recipient);
+        settlements.put(city.id(),after);
+        setDirty();
+        return () -> {
+            pruneGovernment();
+            politicalChanged();
+            entityChanged(recipient==null?CITY_LEFT_KINGDOM:CITY_JOINED_KINGDOM,before,PoliticalSnapshots.of(this,after));
+        };
+    }
+
     Kingdom rename(UUID id,KingdomName name) throws FoundingException {
         requireAvailable(); Kingdom current=kingdoms.get(id);
         if (current==null) throw new IllegalArgumentException("Unknown kingdom");
@@ -487,7 +517,9 @@ public final class KingdomSavedData extends SavedData {
     void deleteKingdom(UUID id) throws FoundingException {
         requireAvailable(); Kingdom current=kingdoms.get(id);
         if (current==null) return;
-        if (!warfare.available()||warfare.activeRecords().stream().anyMatch(r -> r.attacker().equals(id)||r.defender().equals(id)))
+        if (!warfare.available()||!diplomacy.available()
+                ||diplomacy.entries().entrySet().stream().anyMatch(e -> e.getKey().contains(id)&&e.getValue().war()!=null)
+                ||warfare.activeRecords().stream().anyMatch(r -> r.attacker().equals(id)||r.defender().equals(id)))
             throw new FoundingException(WARFARE_CONFLICT);
         var detached = settlements.values().stream().filter(city -> id.equals(city.sovereign())).map(city -> PoliticalSnapshots.of(this, city)).toList();
         deleted.put(id,new DeletedAnchor(id,current.dimension(),current.capitalPos(),current.capitalObeliskId()));
@@ -545,6 +577,30 @@ public final class KingdomSavedData extends SavedData {
             else if (!owner.equals(city.id())) RegnumNations.LOGGER.warn("Capital claim conflict for settlement {} at {}: preserved owner {}",city.id(),pos,owner);
         }
     }
+    @Override public void save(File file,HolderLookup.Provider registries) {
+        if (!isDirty()) return;
+        Path target=file.toPath().toAbsolutePath();
+        Path temporary=null;
+        try {
+            Files.createDirectories(target.getParent());
+            temporary=Files.createTempFile(target.getParent(),FILE_ID,".tmp");
+            CompoundTag outer=new CompoundTag();
+            outer.put("data",save(new CompoundTag(),registries));
+            NbtUtils.addCurrentDataVersion(outer);
+            NbtIo.writeCompressed(outer,temporary);
+            try (var channel=FileChannel.open(temporary,StandardOpenOption.WRITE)) { channel.force(true); }
+            Files.move(temporary,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            setDirty(false);
+        } catch (IOException error) {
+            RegnumNations.LOGGER.error("Could not save Nations registry to {}; last good save retained",target,error);
+        } finally {
+            if (temporary!=null) {
+                try { Files.deleteIfExists(temporary); }
+                catch (IOException error) { RegnumNations.LOGGER.warn("Could not remove temporary Nations registry {}",temporary,error); }
+            }
+        }
+    }
+
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries) {
         if (unreadableData!=null) return unreadableData.copy();
         tag.putInt("Version",KingdomSchema.CURRENT);

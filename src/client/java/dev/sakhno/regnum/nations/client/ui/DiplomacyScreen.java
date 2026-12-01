@@ -1,6 +1,7 @@
 package dev.sakhno.regnum.nations.client.ui;
 
 import dev.sakhno.regnum.nations.kingdom.DiplomacyData.Relation;
+import dev.sakhno.regnum.nations.kingdom.DiplomacyData.ProposalType;
 import dev.sakhno.regnum.nations.api.client.v1.NationsIdentity;
 import dev.sakhno.regnum.nations.kingdom.KingdomPermission;
 import dev.sakhno.regnum.nations.networking.InterstatePayloads.*;
@@ -130,7 +131,11 @@ public final class DiplomacyScreen extends RoyalScreen {
     private void action(int column,int row,Action action) {
         int w=(bounds.contentWidth()-2*GAP)/3;
         button(bounds.left()+column*(w+GAP),actionsY+row*(CONTROL+GAP),w,message("action."+key(action)),() -> {
-            confirmation=action; confirming=selected(); rebuildWidgets();
+            if (action==Action.DECLARE_WAR&&selected()!=null) {
+                minecraft.setScreen(new WarfareScreen(this,selected().kingdom(),dev.sakhno.regnum.nations.networking.WarfarePayloads.Tab.DECLARATION));
+            } else if (action==Action.ACCEPT&&selected()!=null&&selected().proposalType()==ProposalType.PEACE&&selected().relation()==Relation.AT_WAR) {
+                minecraft.setScreen(new WarfareScreen(this,null,dev.sakhno.regnum.nations.networking.WarfarePayloads.Tab.PEACE));
+            } else { confirmation=action; confirming=selected(); rebuildWidgets(); }
         },() -> mutable()&&authorized(action),action==Action.HOSTILE||action==Action.DECLARE_WAR||action==Action.TERMINATE||action==Action.END_PACT?ButtonStyle.DANGER:ButtonStyle.NORMAL);
     }
     private void read() {

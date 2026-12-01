@@ -20,6 +20,7 @@ public class RegnumNationsClient implements ClientModInitializer {
                 context.client().setScreen(new dev.sakhno.regnum.nations.client.ui.GovernanceScreen(page,context.client().screen)));
         dev.sakhno.regnum.nations.api.client.v1.EconomyUi.initialize();
         ObeliskRenderer.initialize();
+        dev.sakhno.regnum.nations.client.ui.NationsInventoryButton.initialize();
         dev.sakhno.regnum.nations.client.heraldry.HeraldryClient.initialize();
         dev.sakhno.regnum.nations.client.terrain.AtlasTerrain.initialize();
         ClientPlayNetworking.registerGlobalReceiver(AtlasPayloads.Dungeons.TYPE, (payload, context) -> {
@@ -37,6 +38,9 @@ public class RegnumNationsClient implements ClientModInitializer {
                 (payload, context) -> {
                     if (context.client().screen instanceof PoliticalMapScreen map) map.acceptMarkers(payload);
                 });
+        ClientPlayNetworking.registerGlobalReceiver(AtlasPayloads.MilitaryLayer.TYPE,(payload,context) -> {
+            if (context.client().screen instanceof PoliticalMapScreen map) map.acceptMilitary(payload);
+        });
         var key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.project-reigns.map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, "category.project-reigns"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while(key.consumeClick()) if(client.player != null && client.screen == null) client.setScreen(new PoliticalMapScreen());

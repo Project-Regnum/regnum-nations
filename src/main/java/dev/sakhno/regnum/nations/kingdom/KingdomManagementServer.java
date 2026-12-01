@@ -68,6 +68,7 @@ public final class KingdomManagementServer {
     }
 
     static String gate(ServerPlayer player, int sequence, boolean mutation) {
+        if (!PoliticalSession.allows(player)) return "ui.regnum-nations.authentication_required";
         if (!player.isAlive() || player.isRemoved()) return "message.regnum-nations.founding.invalid_player";
         Session session = SESSIONS.computeIfAbsent(player.getUUID(), id -> new Session());
         long now = System.nanoTime();

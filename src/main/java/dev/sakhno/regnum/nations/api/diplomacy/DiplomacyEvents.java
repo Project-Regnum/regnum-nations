@@ -11,7 +11,7 @@ import net.minecraft.server.MinecraftServer;
  */
 public final class DiplomacyEvents {
     private DiplomacyEvents() { }
-    public enum Kind { PROPOSED, ACCEPTED, REJECTED, CANCELLED, EXPIRED, REVOKED, WAR_DECLARED, RELATION_CHANGED, KINGDOM_DISSOLVED }
+    public enum Kind { PROPOSED, ACCEPTED, REJECTED, CANCELLED, EXPIRED, REVOKED, WAR_DECLARED, RELATION_CHANGED, KINGDOM_DISSOLVED, CAPITULATED }
     public record Change(Kind kind, DiplomacyApi.Snapshot before, Optional<DiplomacyApi.Snapshot> after) { }
     @FunctionalInterface public interface Listener { void changed(MinecraftServer server, Change change); }
     public static final Event<Listener> CHANGED=EventFactory.createArrayBacked(Listener.class,listeners -> (server,change) -> {

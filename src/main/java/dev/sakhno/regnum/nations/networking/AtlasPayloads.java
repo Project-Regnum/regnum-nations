@@ -47,6 +47,31 @@ public final class AtlasPayloads {
         });
         @Override public Type<Markers> type() { return TYPE; }
     }
+    public enum MilitaryStatus { PLANNED, PREPARING, ACTIVE, OCCUPIED }
+    public record MilitaryMarker(UUID city,MilitaryStatus status,String attacker,long begins,long ends) { }
+    public record MilitaryLayer(int sequence, ResourceLocation dimension, List<MilitaryMarker> markers) implements CustomPacketPayload {
+        private static final int MAX=128;
+        public MilitaryLayer {
+            markers=List.copyOf(markers);
+            if (markers.size()>MAX) throw new IllegalArgumentException("Too many military markers");
+        }
+        public static final Type<MilitaryLayer> TYPE=new Type<>(RegnumNations.id("atlas_military"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, MilitaryLayer> CODEC=StreamCodec.of((b,p) -> {
+            b.writeInt(p.sequence()); b.writeResourceLocation(p.dimension()); b.writeVarInt(p.markers().size());
+            for (var marker:p.markers()) {
+                b.writeUUID(marker.city()); b.writeEnum(marker.status()); b.writeUtf(marker.attacker(),64);
+                b.writeLong(marker.begins()); b.writeLong(marker.ends());
+            }
+        },b -> {
+            int sequence=b.readInt(); var dimension=b.readResourceLocation(); int size=b.readVarInt();
+            if (size<0||size>MAX) throw new IllegalArgumentException("Too many military markers");
+            var markers=new ArrayList<MilitaryMarker>(size);
+            for (int i=0;i<size;i++) markers.add(new MilitaryMarker(b.readUUID(),b.readEnum(MilitaryStatus.class),b.readUtf(64),b.readLong(),b.readLong()));
+            return new MilitaryLayer(sequence,dimension,markers);
+        });
+        @Override public Type<MilitaryLayer> type() { return TYPE; }
+    }
+
     public record Dungeons(ResourceLocation dimension, List<CompoundTag> entries) implements CustomPacketPayload {
         public Dungeons { entries=List.copyOf(entries); }
         public static final Type<Dungeons> TYPE=new Type<>(RegnumNations.id("atlas_dungeons"));

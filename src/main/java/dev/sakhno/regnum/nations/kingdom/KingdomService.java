@@ -109,7 +109,7 @@ public final class KingdomService {
 
 	void validatePlayer(ServerPlayer player) throws FoundingException {
 		checkThread();
-		if (player.serverLevel().getServer() != server || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
+		if (player.serverLevel().getServer() != server || !player.isAlive() || player.isRemoved() || player.isSpectator() || !PoliticalSession.allows(player)) {
 			throw new FoundingException(INVALID_PLAYER);
 		}
 		data.requireAvailable();

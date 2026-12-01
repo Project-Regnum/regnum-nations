@@ -22,6 +22,10 @@ final class PoliticalClaims {
         if (kingdom!=null) ids.addAll(byKingdom.getOrDefault(kingdom,Set.of()));
         return ids.stream().map(demands::get).sorted(Comparator.comparingLong(Demand::createdAt).thenComparing(Demand::id)).toList();
     }
+    boolean targetsCity(UUID claimant,UUID city,long now) {
+        return byKingdom.getOrDefault(claimant,Set.of()).stream().map(demands::get)
+                .anyMatch(d -> d.claimant().equals(claimant)&&d.city().equals(city)&&(d.expiresAt()==0||d.expiresAt()>now));
+    }
     int countAt(ClaimPos pos) { return byTerritory.getOrDefault(pos,Set.of()).size(); }
     boolean has(UUID claimant,ClaimPos pos) { return duplicates.containsKey(new Key(claimant,pos)); }
     void create(UUID claimant,ClaimPos pos,int days) throws FoundingException {

@@ -147,8 +147,8 @@ public final class IntegrationLayoutChecks implements ClientModInitializer {
         require(((AbstractWidget)confirm.getFocused()).getMessage().equals(KingdomUi.text("cancel")),"Confirmation starts on Cancel");
         check(mc,new SectionSelectionScreen(parent,Arrays.stream(WarfarePayloads.Tab.values()).map(t -> WarfareScreen.message("tab."+t.name().toLowerCase(Locale.ROOT))).toList(),i -> {}),size,false);
         for (var tab:WarfarePayloads.Tab.values()) for (boolean empty:List.of(true,false)) for (boolean selected:List.of(true,false)) {
-            var screen=new WarfareScreen(new DiplomacyScreen(parent)); set(screen,"initial",false); set(screen,"tab",tab);
-            var entry=new WarfarePayloads.Entry(null,null,REALM,TARGET,REALM,TARGET,"City ".repeat(12),"Kingdom ".repeat(8),"Rival",null,null,0,0,0,0,0,0,0,0,"",0,0,"",false);
+            var screen=new WarfareScreen(new DiplomacyScreen(parent),null,tab); set(screen,"initial",false);
+            var entry=new WarfarePayloads.Entry(null,null,REALM,TARGET,REALM,TARGET,"City ".repeat(12),"Kingdom ".repeat(8),"Rival",null,null,0,0,0,0,0,0,0,0,"",0,0,"",false,0,0,"",null,false);
             set(screen,"state",new WarfarePayloads.Snapshot(42,REALM,tab,0,empty?0:1,empty?List.of():List.of(entry),Set.of(),"",false));
             if (!empty&&selected) set(screen,"selected",entry);
             check(mc,screen,size,false);

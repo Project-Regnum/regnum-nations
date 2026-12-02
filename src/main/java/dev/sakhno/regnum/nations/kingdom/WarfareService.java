@@ -107,8 +107,9 @@ public final class WarfareService {
                 if (!valid(record)||!obelisk(record).equals("present")) throw new Failure("obelisk_required");
                 if (now<data.warfare.retryAt(record.city())) throw new Failure("cooldown");
                 long ready=WarfareConfig.schedule.nextStart(now);
-                store(record.update(State.PREPARING,ready,ready+1000L*WarfareConfig.schedule.durationSeconds(),0,0,0,false));
-                notify(record,"declared");
+                var scheduled=record.update(State.PREPARING,ready,ready+1000L*WarfareConfig.schedule.durationSeconds(),0,0,0,false);
+                store(scheduled);
+                notify(scheduled,"declared");
                 KingdomManagementServer.invalidate(kingdoms.server());
             }
             case WITHDRAW -> {
@@ -329,7 +330,11 @@ public final class WarfareService {
     }
     private void updateBar(ObjectiveRecord r,Presence p,long now,String anchor) {
         var bar=bars.computeIfAbsent(r.id(),id -> new ServerBossEvent(text("title"),BossEvent.BossBarColor.RED,BossEvent.BossBarOverlay.PROGRESS));
-        bar.setName(text(r.state()==State.PREPARING?"boss_preparation":"boss_active",cityName(r.city()),r.state()==State.PREPARING?seconds(r.readyAt(),now):r.progress(),r.captureSeconds(),text("obelisk."+anchor)));
+        boolean preparing=r.state()==State.PREPARING;
+        Component control=!p.attackers().isEmpty()&&!p.defenders().isEmpty()?text("control_contested")
+                :!p.attackers().isEmpty()?text("control_attacker"):!p.defenders().isEmpty()?text("control_defender"):text("control_empty");
+        bar.setName(text(preparing?"boss_preparation":"boss_active",cityName(r.city()),preparing?seconds(r.readyAt(),now):r.progress(),
+                r.captureSeconds(),preparing||!anchor.equals("present")?text("obelisk."+anchor):control));
         bar.setProgress((float)r.progress()/r.captureSeconds());
         for (var player:List.copyOf(bar.getPlayers())) if (!p.viewers().contains(player)) bar.removePlayer(player);
         for (var player:p.viewers()) bar.addPlayer(player);

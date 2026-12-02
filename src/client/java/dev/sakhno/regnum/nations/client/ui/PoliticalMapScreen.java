@@ -205,9 +205,9 @@ public final class PoliticalMapScreen extends RoyalScreen {
         int w=selectedContext.getWidth();
         selectedContext.setX(width-MARGIN-(manageMode?w*2+GAP:w));
         selectedContext.visible=selected&&cells.containsKey(key(selectedX,selectedZ));
-        var label=text(layer==3&&selectedMilitary()!=null?"open_military":"open_city");
-        selectedContext.setMessage(label);
-        selectedContext.setTooltip(Tooltip.create(label));
+        boolean militaryContext=layer==3&&selectedMilitary()!=null;
+        selectedContext.setMessage(KingdomUi.text(militaryContext?"wars":"city_section"));
+        selectedContext.setTooltip(Tooltip.create(text(militaryContext?"open_military":"open_city")));
         if (diplomacy!=null) diplomacy.visible=selectedPolity()!=null;
     }
     private void openSelectionContext() {

@@ -121,6 +121,7 @@
   "ui.regnum-nations.details_error": "Details unavailable",
   "ui.regnum-nations.owned_label": "Gold marks: your city",
   "ui.regnum-nations.other_label": "Fill: sovereign color",
+  "ui.regnum-nations.relocate": "Relocate",
   "ui.regnum-nations.open_map": "Open Political Map",
   "ui.regnum-nations.ruler": "Ruler: %s",
   "ui.regnum-nations.capital_location": "%s • %s",

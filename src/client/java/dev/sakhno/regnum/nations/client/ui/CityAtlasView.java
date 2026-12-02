@@ -55,7 +55,7 @@ final class CityAtlasView {
         colorName=city==null?"":ellipsize(font,text("color_"+city.color()),column-24);
         var tabs=AtlasWidgets.tabs(font,x+pad,y+13,width-pad*2,territories?2:0,color,navigate,
                 city!=null&&dev.sakhno.regnum.nations.api.client.v1.EconomyUi.available(dev.sakhno.regnum.nations.api.v1.EntityRef.Scope.CITY));
-        widgets.addAll(tabs); initialFocus=tabs.get(territories?2:0);
+        widgets.addAll(tabs); initialFocus=tabs.get(territories?Math.min(2,tabs.size()-1):0);
         int bodyWidth=width-pad*2;
         int actionColumns=city==null?1:city.manager()?3:2;
         int actionWidth=(bodyWidth-GAP*(actionColumns-1))/actionColumns;
@@ -83,7 +83,7 @@ final class CityAtlasView {
         if (!territories&&city!=null&&city.manager()) {
             int relocationWidth=Math.min(actionWidth,font.width(Component.translatable("relocation.regnum-nations.title"))+PAD*2);
             widgets.add(new RoyalButton(bounds.right()-relocationWidth,bounds.disclosureY(),relocationWidth,
-                    Component.translatable("relocation.regnum-nations.title"),b -> relocateAction.run()));
+                    text("relocate"),b -> relocateAction.run()));
         }
         if (!territories) {
             int citizensWidth=Math.min(actionWidth,font.width(Component.translatable("citizen_ui.regnum-nations.title"))+PAD*2);

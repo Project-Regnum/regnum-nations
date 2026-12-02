@@ -74,7 +74,7 @@ final class KingdomAtlasView {
         var tabs=AtlasWidgets.tabs(font,bounds.left(),y+NAV_Y,bodyWidth,1,color,navigate,
                 kingdom!=null&&dev.sakhno.regnum.nations.api.client.v1.EconomyUi.available(dev.sakhno.regnum.nations.api.v1.EntityRef.Scope.KINGDOM));
         widgets.addAll(tabs);
-        initialFocus=tabs.get(1);
+        initialFocus=tabs.get(Math.min(1,tabs.size()-1));
         if (kingdom==null) {
             record=null; disclosure=null;
             widgets.add(paragraph(font,bounds.left(),bodyY,bodyWidth-GAP,Math.max(CONTROL,bounds.contentBottom()-bodyY),empty));
@@ -99,7 +99,7 @@ final class KingdomAtlasView {
         if (kingdom!=null&&kingdom.manager()) {
             int relocationWidth=diplomacyWidth;
             widgets.add(new RoyalButton(bounds.left()+diplomacyWidth+GAP,bounds.disclosureY(),relocationWidth,
-                    Component.translatable("relocation.regnum-nations.title"),b -> relocateAction.run()));
+                    text("relocate"),b -> relocateAction.run()));
         }
         refresh=new RoyalButton(bounds.left(),bounds.footerY(),actions[0],text("refresh"),b -> refreshAction.run());
         widgets.add(refresh);

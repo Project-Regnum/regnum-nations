@@ -121,6 +121,7 @@
   "ui.regnum-nations.details_error": "Дані недоступні",
   "ui.regnum-nations.owned_label": "Золоті позначки: ваше місто",
   "ui.regnum-nations.other_label": "Заливка: колір суверена",
+  "ui.regnum-nations.relocate": "Перенести",
   "ui.regnum-nations.open_map": "Відкрити політичну мапу",
   "ui.regnum-nations.ruler": "Правитель: %s",
   "ui.regnum-nations.capital_location": "%s • %s",

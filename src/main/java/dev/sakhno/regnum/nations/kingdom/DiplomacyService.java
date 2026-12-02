@@ -205,10 +205,38 @@ public final class DiplomacyService {
         catch (FoundingException|Failure e) { return error(request.sequence(),result); }
     }
     State browse(ServerPlayer player,Browse browse) {
-        var request=new Request(browse.sequence(),Action.VIEW,browse.tab(),browse.page(),null,null,null,null);
+        var request=new Request(browse.sequence(),Action.VIEW,browse.tab(),browse.page(),null,browse.focus(),null,null);
         try { return view(player,request,"",false,browse.name().strip().toLowerCase(Locale.ROOT),browse.filter()); }
         catch (FoundingException error) { return error(browse.sequence(),error.translationKey()); }
         catch (Failure error) { return error(browse.sequence(),error.translationKey()); }
+    }
+
+    Profile profile(ServerPlayer player,State state,UUID focus) {
+        if (focus==null||state.entries().stream().noneMatch(entry -> entry.kingdom().equals(focus))) return null;
+        var data=kingdoms.data();
+        var polity=data.polity(focus);
+        if (polity==null) return null;
+        var relations=new EnumMap<Relation,List<String>>(Relation.class);
+        data.diplomacy.entries().forEach((pair,entry) -> {
+            if (!pair.contains(focus)||entry.relation()==Relation.NEUTRAL) return;
+            var other=data.polity(pair.first().equals(focus)?pair.second():pair.first());
+            if (other!=null) relations.computeIfAbsent(entry.relation(),ignored -> new ArrayList<>()).add(other.name().display());
+        });
+        UUID own=state.kingdom();
+        long now=clock.getAsLong();
+        int ourClaims=0,theirClaims=0;
+        if (own!=null) for (var demand:data.politicalClaims.involvingOrAt(own,null)) {
+            if (demand.expiresAt()!=0&&demand.expiresAt()<=now) continue;
+            if (demand.claimant().equals(own)&&demand.owner().equals(focus)) ourClaims++;
+            if (demand.claimant().equals(focus)&&demand.owner().equals(own)) theirClaims++;
+        }
+        return new Profile(state.sequence(),focus,KingdomManagementServer.playerName(player,polity.representative()),
+                polity.independent()?"independent":data.governance.form(focus).name().toLowerCase(Locale.ROOT),
+                profileNames(relations,Relation.ALLIED),profileNames(relations,Relation.NON_AGGRESSION),profileNames(relations,Relation.AT_WAR),ourClaims,theirClaims);
+    }
+
+    private static List<String> profileNames(Map<Relation,List<String>> relations,Relation relation) {
+        return relations.getOrDefault(relation,List.of()).stream().sorted(String.CASE_INSENSITIVE_ORDER).limit(Profile.MAX_NAMES).toList();
     }
 
     private State view(ServerPlayer player,Request request,String result,boolean success) throws FoundingException,Failure {
@@ -225,9 +253,10 @@ public final class DiplomacyService {
         boolean manage=permissions.stream().anyMatch(p -> p!=KingdomPermission.VIEW_DIPLOMACY);
         if (own!=null&&!permissions.contains(KingdomPermission.VIEW_DIPLOMACY)) throw new Failure("permission");
         Tab tab=manage?request.tab():Tab.KINGDOMS; List<InterstatePayloads.Entry> rows=new ArrayList<>();
-        var sorted=data.polities().stream().sorted(Comparator.comparing((KingdomSavedData.Polity k) -> k.name().key())
-                .thenComparing(KingdomSavedData.Polity::id)).toList();
-        for (var other:sorted) {
+        var candidates=request.target()!=null&&request.action()==Action.VIEW
+                ?Optional.ofNullable(data.polity(request.target())).stream():data.polities().stream()
+                        .sorted(Comparator.comparing((KingdomSavedData.Polity k) -> k.name().key()).thenComparing(KingdomSavedData.Polity::id));
+        for (var other:candidates.toList()) {
             if (own!=null&&own.id().equals(other.id())) continue;
             if (!other.name().key().contains(name)||filter==Filter.STATES&&other.independent()
                     ||filter==Filter.INDEPENDENT_CITIES&&!other.independent()) continue;

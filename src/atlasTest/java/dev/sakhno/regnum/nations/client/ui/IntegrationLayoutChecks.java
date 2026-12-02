@@ -120,7 +120,7 @@ public final class IntegrationLayoutChecks implements ClientModInitializer {
                     var entry=new InterstatePayloads.Entry(TARGET,"Other Kingdom",DiplomacyData.Relation.NEUTRAL,TOKEN,TOKEN,true,10000000000000L,false,false,DiplomacyData.ProposalType.ALLIANCE,1L,1L,0L,null);
                     set(screen,"state",new InterstatePayloads.State(42,REALM,"Integration Kingdom",manager,tab,0,1,List.of(entry),"",false,manager?EnumSet.allOf(KingdomPermission.class):Set.of()));set(screen,"selected",TARGET);
                     if (confirmation) { set(screen,"confirmation",InterstatePayloads.Action.HOSTILE);set(screen,"confirming",entry); }
-                    check(mc,screen,size,true);
+                    check(mc,screen,size,false);
                 }
                 for (var tab:CitizenManagementPayloads.Tab.values()) for (boolean confirmation:List.of(false,true)) {
                     var screen=new CitizenManagementScreen(parent);set(screen,"initial",false);set(screen,"tab",tab);
@@ -142,6 +142,16 @@ public final class IntegrationLayoutChecks implements ClientModInitializer {
     private void checkExtras(Minecraft mc,int[] size) throws Exception {
         var parent=parent(true);
         var territory=new TerritoryScreen(parent); set(territory,"initial",false); check(mc,territory,size,false);
+        var diplomacy=new DiplomacyScreen(parent);
+        set(diplomacy,"initial",false); set(diplomacy,"detail",true); set(diplomacy,"selected",TARGET);
+        var rival=new InterstatePayloads.Entry(TARGET,"Rival ".repeat(9),DiplomacyData.Relation.NEUTRAL,null,null,false,0,false,false,null,0,0,0,null);
+        set(diplomacy,"state",new InterstatePayloads.State(42,REALM,"Integration Kingdom",true,InterstatePayloads.Tab.KINGDOMS,0,1,
+                List.of(rival),"",false,EnumSet.allOf(KingdomPermission.class)));
+        set(diplomacy,"profile",new InterstatePayloads.Profile(42,TARGET,"Olena","republic",List.of("Ally"),List.of("Partner"),List.of("Enemy"),1,2));
+        check(mc,diplomacy,size,false);
+        for (var button:diplomacy.children().stream().filter(KingdomUi.RoyalButton.class::isInstance).map(KingdomUi.RoyalButton.class::cast).toList()) {
+            require(mc.font.width(button.getMessage())<=button.getWidth()-12,"Diplomacy control must fit: "+button.getMessage().getString());
+        }
         var confirm=new NationsConfirmationScreen(parent,Component.literal("Confirm"),Component.literal("Long consequence. ".repeat(150)),true,() -> {});
         check(mc,confirm,size,false);
         require(((AbstractWidget)confirm.getFocused()).getMessage().equals(KingdomUi.text("cancel")),"Confirmation starts on Cancel");

@@ -28,7 +28,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
     private KingdomManagementPayloads.Selection details;
     private UUID ownSettlement;
     private UUID viewedCity;
-    private RoyalButton territoryAction,selectedContext;
+    private RoyalButton territoryAction,selectedContext,diplomacy;
     private final Map<UUID,AtlasPayloads.MilitaryMarker> military=new HashMap<>();
     private Button refreshButton;
     private RoyalControlButton modeButton;
@@ -100,10 +100,11 @@ public final class PoliticalMapScreen extends RoyalScreen {
         territoryAction.style(releasing()?ButtonStyle.DANGER:ButtonStyle.PRIMARY);
         selectedContext=addRenderableWidget(new RoyalControlButton(width-MARGIN-actionWidth*(manageMode?2:1)-GAP,inspectorY+2,actionWidth,
                 text("open_city"),Icon.NONE,false,b -> openSelectionContext()));
-        updateContext();
         // Keep the zoom tools close together, with wider space between functional groups.
         int groupGap=GAP+2,zoomGap=2;
-        int flexibleWidth=width-MARGIN*2-CONTROL*3-groupGap*2-zoomGap*2;
+        Component diplomacyLabel=DiplomacyScreen.message("title");
+        int diplomacyWidth=font.width(diplomacyLabel)+12;
+        int flexibleWidth=width-MARGIN*2-CONTROL*3-groupGap*2-zoomGap*2-diplomacyWidth-GAP;
         int fitWidth=Math.min(Math.max(CONTROL*2,font.width(text("fit"))+16),flexibleWidth/2);
         int layersWidth=Math.min(Math.max(CONTROL*3,font.width(text("layers"))+32),flexibleWidth-fitWidth);
         int toolX=MARGIN;
@@ -128,10 +129,13 @@ public final class PoliticalMapScreen extends RoyalScreen {
             updateLayerButton(); updateContext();
         }));
         updateLayerButton();
+        diplomacy=addRenderableWidget(new RoyalButton(width-MARGIN-diplomacyWidth,toolbarY,diplomacyWidth,diplomacyLabel,
+                b -> minecraft.setScreen(new DiplomacyScreen(this,selectedPolity()))));
+        updateContext();
         addRenderableWidget(new RoyalControlButton(width-MARGIN-CONTROL,MARGIN,CONTROL,text("back"),Icon.CLOSE,true,b -> onClose()))
                 .setTooltip(Tooltip.create(text("back")));
         setInitialFocus(canvas);
-        if (requested == 0) request();
+        if (requested==0&&snapshot==null&&!refreshDue) request();
         if (!selected && minecraft.player != null && minecraft.level != null) {
             var pos = minecraft.player.chunkPosition(); select(pos.x,pos.z);
         }
@@ -190,6 +194,12 @@ public final class PoliticalMapScreen extends RoyalScreen {
         Cell cell=cells.get(key(selectedX,selectedZ));
         return cell==null?null:military.get(cell.owner());
     }
+    private UUID selectedPolity() {
+        if (details==null||details.settlement()==null||!cells.containsKey(key(selectedX,selectedZ))) return null;
+        UUID polity=details.sovereign()==null?details.settlement():details.sovereign();
+        UUID own=management!=null&&management.ownKingdom()!=null?management.ownKingdom():ownSettlement;
+        return polity.equals(own)?null:polity;
+    }
     private void updateContext() {
         if (selectedContext==null) return;
         int w=selectedContext.getWidth();
@@ -198,6 +208,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
         var label=text(layer==3&&selectedMilitary()!=null?"open_military":"open_city");
         selectedContext.setMessage(label);
         selectedContext.setTooltip(Tooltip.create(label));
+        if (diplomacy!=null) diplomacy.visible=selectedPolity()!=null;
     }
     private void openSelectionContext() {
         Cell cell=cells.get(key(selectedX,selectedZ));
@@ -649,8 +660,9 @@ public final class PoliticalMapScreen extends RoyalScreen {
                 && minecraft.player.chunkPosition().x == selectedX && minecraft.player.chunkPosition().z == selectedZ;
     }
     private void select(int x,int z) {
-        selected = true; selectedX = x; selectedZ = z; updateContext(); selectedDimension = minecraft.level.dimension().location();
+        selected = true; selectedX = x; selectedZ = z; selectedDimension = minecraft.level.dimension().location();
         details = null; needsDetails = true; detailsRequested = 0; feedback = Component.empty(); actionFailed=false;
+        updateContext();
     }
     private void sendDetails(Action action) {
         if (!selected || minecraft.player == null || minecraft.level == null) return;
@@ -684,6 +696,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
             snapshot = null; cells.clear(); state = "loading"; fitNextSnapshot = false; refreshDue = true;
         }
         updateActions();
+        updateContext();
     }
     private boolean releasing() {
         return details!=null&&management!=null&&management.city()!=null&&management.city().id().equals(details.settlement());

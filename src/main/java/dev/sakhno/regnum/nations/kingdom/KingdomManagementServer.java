@@ -138,7 +138,7 @@ public final class KingdomManagementServer {
         }
         return new State(sequence,intent,null,own==null?null:own.sovereign(),overview,selection,result,success,own==null?null:own.id(),cityView);
     }
-    private static String playerName(ServerPlayer viewer,UUID id) {
+    static String playerName(ServerPlayer viewer,UUID id) {
         var server=viewer.serverLevel().getServer(); var online=server.getPlayerList().getPlayer(id);
         if (online!=null) return online.getGameProfile().getName();
         var cache=server.getProfileCache(); return cache==null?"":cache.get(id).map(profile -> profile.getName()).orElse("");

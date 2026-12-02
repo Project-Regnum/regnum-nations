@@ -17,6 +17,7 @@ public final class WarfareScreen extends RoyalScreen {
     private final net.minecraft.client.gui.screens.Screen parent;
     private final UUID focusedCity;
     private final boolean declaresWar;
+    private final Tab focusTab;
     private Snapshot state;
     private Tab tab=Tab.WARS;
     private int page,offset,visible,sequence;
@@ -28,7 +29,7 @@ public final class WarfareScreen extends RoyalScreen {
     private final List<Runnable> availability=new ArrayList<>();
     public WarfareScreen(net.minecraft.client.gui.screens.Screen parent) { this(parent,null,Tab.WARS); }
     WarfareScreen(net.minecraft.client.gui.screens.Screen parent,UUID city,Tab tab) {
-        super(message("title")); this.parent=parent; this.focusedCity=city; this.tab=tab; this.declaresWar=tab==Tab.DECLARATION;
+        super(message("title")); this.parent=parent; this.focusedCity=city; this.tab=tab; this.focusTab=tab; this.declaresWar=tab==Tab.DECLARATION;
     }
     static Component message(String key,Object... args) { return Component.translatable("warfare.regnum-nations."+key,args); }
     private static String key(Enum<?> e) { return e.name().toLowerCase(Locale.ROOT); }
@@ -185,7 +186,8 @@ public final class WarfareScreen extends RoyalScreen {
         if (!ClientPlayNetworking.canSend(Request.TYPE)) { feedback=text("unavailable"); failed=true; return; }
         if (action!=Action.VIEW) mutationSent();
         sequence=nextSequence(); sent=System.currentTimeMillis(); failed=false;
-        ClientPlayNetworking.send(new Request(sequence,action,tab,page,state==null?null:state.kingdom(),target==null?focusedCity:target.city(),
+        UUID filter=tab==focusTab?focusedCity:null;
+        ClientPlayNetworking.send(new Request(sequence,action,tab,page,state==null?null:state.kingdom(),target==null?filter:target.city(),
                 target==null?null:target.war(),target==null?null:action==Action.OFFER_BATCH_CESSION?target.cessions().revision():target.id(),target==null?null:target.revision()));
         availability.forEach(Runnable::run);
     }
@@ -202,11 +204,21 @@ public final class WarfareScreen extends RoyalScreen {
             Entry old=selected;
             selected=reply.entries().stream().filter(e -> e.war().equals(old.war())&&(tab==Tab.PEACE||tab==Tab.WARS||Objects.equals(e.id(),old.id())&&Objects.equals(e.city(),old.city()))).findFirst().orElse(null);
         }
+        else if (focusedCity!=null&&tab==focusTab&&!declaresWar) {
+            selected=reply.entries().stream().filter(e -> tab==Tab.PEACE
+                    ?focusedCity.equals(e.attacker())||focusedCity.equals(e.defender()):focusedCity.equals(e.city())).findFirst().orElse(null);
+        }
         offset=Math.clamp(offset,0,Math.max(0,reply.entries().size()-1));
         failed=!reply.result().isEmpty()&&!reply.success(); feedback=reply.result().isEmpty()?message("ready"):Component.translatable(reply.result());
         rebuildWidgets();
     }
-    public void invalidate() { state=null; selected=null; if (parent instanceof DiplomacyScreen diplomacy) diplomacy.invalidate(); else if (parent instanceof KingdomManagementScreen menu) menu.invalidate(); if (sent==0) read(); }
+    public void invalidate() {
+        state=null; selected=null;
+        if (parent instanceof DiplomacyScreen diplomacy) diplomacy.invalidate();
+        else if (parent instanceof KingdomManagementScreen menu) menu.invalidate();
+        else if (parent instanceof PoliticalMapScreen map) map.invalidate();
+        if (sent==0) read();
+    }
     @Override public void tick() {
         if (minecraft.player==null||minecraft.level==null) { onClose(); return; }
         if (pendingRead&&canRead()) read();

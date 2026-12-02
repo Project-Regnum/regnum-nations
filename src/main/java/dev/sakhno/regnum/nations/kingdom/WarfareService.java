@@ -423,6 +423,7 @@ public final class WarfareService {
             for (var item:data.diplomacy.entries().entrySet()) {
                 var war=item.getValue().war(); if (war==null||!item.getKey().contains(own.id())) continue;
                 UUID other=item.getKey().first().equals(own.id())?item.getKey().second():item.getKey().first();
+                if (request.action()==Action.VIEW&&request.tab()==Tab.PEACE&&request.city()!=null&&!request.city().equals(other)) continue;
                 if (request.tab()==Tab.WARS||request.tab()==Tab.PEACE) {
                     UUID attacker=war.declarer(),defender=attacker.equals(own.id())?other:own.id();
                     var invitation=item.getValue().invitation();

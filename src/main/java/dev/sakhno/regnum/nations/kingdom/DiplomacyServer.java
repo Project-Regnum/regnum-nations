@@ -19,12 +19,19 @@ public final class DiplomacyServer {
         });
         var browse=dev.sakhno.regnum.nations.networking.InterstatePayloads.Browse.TYPE;
         var state=dev.sakhno.regnum.nations.networking.InterstatePayloads.State.TYPE;
+        var profile=dev.sakhno.regnum.nations.networking.InterstatePayloads.Profile.TYPE;
+        PayloadTypeRegistry.playS2C().register(profile,dev.sakhno.regnum.nations.networking.InterstatePayloads.Profile.CODEC);
         PayloadTypeRegistry.playC2S().register(browse,dev.sakhno.regnum.nations.networking.InterstatePayloads.Browse.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(browse,(request,context) -> {
             var player=context.player();
             String rejected=KingdomManagementServer.gate(player,request.sequence(),false);
-            var reply=rejected==null?KingdomService.get(context.server()).diplomacy().browse(player,request):DiplomacyService.error(request.sequence(),rejected);
+            var service=KingdomService.get(context.server()).diplomacy();
+            var reply=rejected==null?service.browse(player,request):DiplomacyService.error(request.sequence(),rejected);
             if (ServerPlayNetworking.canSend(player,state)) ServerPlayNetworking.send(player,reply);
+            if (rejected==null&&request.focus()!=null&&ServerPlayNetworking.canSend(player,profile)) {
+                var details=service.profile(player,reply,request.focus());
+                if (details!=null) ServerPlayNetworking.send(player,details);
+            }
         });
         PayloadTypeRegistry.playC2S().register(Request.TYPE,Request.CODEC);
         PayloadTypeRegistry.playS2C().register(State.TYPE,State.CODEC);

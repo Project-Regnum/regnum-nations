@@ -25,12 +25,35 @@ public final class InterstatePayloads {
         @Override public Type<Request> type() { return TYPE; }
     }
     public enum Filter { ALL, STATES, INDEPENDENT_CITIES }
-    public record Browse(int sequence,Tab tab,int page,String name,Filter filter) implements CustomPacketPayload {
+    public record Browse(int sequence,Tab tab,int page,String name,Filter filter,UUID focus) implements CustomPacketPayload {
         public static final Type<Browse> TYPE=new Type<>(RegnumNations.id("interstate_browse"));
         public static final StreamCodec<RegistryFriendlyByteBuf,Browse> CODEC=StreamCodec.of((b,p) -> {
-            b.writeInt(p.sequence); b.writeEnum(p.tab); b.writeVarInt(p.page); b.writeUtf(p.name,64); b.writeEnum(p.filter);
-        },b -> new Browse(b.readInt(),b.readEnum(Tab.class),b.readVarInt(),b.readUtf(64),b.readEnum(Filter.class)));
+            b.writeInt(p.sequence); b.writeEnum(p.tab); b.writeVarInt(p.page); b.writeUtf(p.name,64); b.writeEnum(p.filter); uuid(b,p.focus);
+        },b -> new Browse(b.readInt(),b.readEnum(Tab.class),b.readVarInt(),b.readUtf(64),b.readEnum(Filter.class),uuid(b)));
         @Override public Type<Browse> type() { return TYPE; }
+    }
+    public record Profile(int sequence,UUID polity,String leader,String form,List<String> allies,List<String> pacts,
+                          List<String> enemies,int ourClaims,int theirClaims) implements CustomPacketPayload {
+        public static final int MAX_NAMES=8;
+        public Profile { allies=List.copyOf(allies); pacts=List.copyOf(pacts); enemies=List.copyOf(enemies); }
+        public static final Type<Profile> TYPE=new Type<>(RegnumNations.id("interstate_profile"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,Profile> CODEC=StreamCodec.of((b,p) -> {
+            b.writeInt(p.sequence); b.writeUUID(p.polity); b.writeUtf(p.leader,64); b.writeUtf(p.form,24);
+            names(b,p.allies); names(b,p.pacts); names(b,p.enemies); b.writeVarInt(p.ourClaims); b.writeVarInt(p.theirClaims);
+        },b -> new Profile(b.readInt(),b.readUUID(),b.readUtf(64),b.readUtf(24),names(b),names(b),names(b),b.readVarInt(),b.readVarInt()));
+        private static void names(RegistryFriendlyByteBuf buffer,List<String> list) {
+            if (list.size()>MAX_NAMES) throw new IllegalArgumentException("Unbounded polity profile");
+            buffer.writeVarInt(list.size());
+            for (String name:list) buffer.writeUtf(name,64);
+        }
+        private static List<String> names(RegistryFriendlyByteBuf buffer) {
+            int size=buffer.readVarInt();
+            if (size<0||size>MAX_NAMES) throw new IllegalArgumentException("Unbounded polity profile");
+            List<String> list=new ArrayList<>(size);
+            for (int i=0;i<size;i++) list.add(buffer.readUtf(64));
+            return list;
+        }
+        @Override public Type<Profile> type() { return TYPE; }
     }
 
     public record State(int sequence,UUID kingdom,String name,boolean manage,Tab tab,int page,int matches,List<Entry> entries,String result,boolean success,Set<KingdomPermission> permissions) implements CustomPacketPayload {

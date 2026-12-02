@@ -102,8 +102,11 @@ public final class WarfareTests implements FabricGameTest {
             var city=fixture.city(mayor);
             fixture.data.addCitizen(city.id(),citizen.getUUID());
             var directory=fixture.kingdoms.diplomacy().browse(attackerPlayer,new InterstatePayloads.Browse(1,
-                    InterstatePayloads.Tab.KINGDOMS,0,"citizen",InterstatePayloads.Filter.INDEPENDENT_CITIES));
+                    InterstatePayloads.Tab.KINGDOMS,0,"citizen",InterstatePayloads.Filter.INDEPENDENT_CITIES,null));
             h.assertTrue(directory.matches()==1&&directory.entries().getFirst().kingdom().equals(city.id()),"Server filters independent city polities");
+            var focus=fixture.kingdoms.diplomacy().browse(attackerPlayer,new InterstatePayloads.Browse(2,
+                    InterstatePayloads.Tab.KINGDOMS,0,"",InterstatePayloads.Filter.ALL,city.id()));
+            h.assertTrue(focus.matches()==1&&focus.entries().getFirst().kingdom().equals(city.id()),"Map opens the exact rival polity");
             var declare=new Request(2,Action.DECLARE_CONQUEST,Tab.DECLARATION,0,attacker.id(),city.id(),city.id(),null,null);
             var result=fixture.kingdoms.warfare().handle(attackerPlayer,declare);
             h.assertTrue(result.success(),"Independent city subjugation can be declared: "+result.result());

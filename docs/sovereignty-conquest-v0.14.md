@@ -1,6 +1,6 @@
 # Sovereignty & Conquest 0.14
 
-Open Nations from the survival inventory or with `/regnum menu`. The overview links to city and state records, territory management, diplomacy, wars, Economy and the atlas. The M key opens the atlas directly. Find the City and State Obelisk recipes in the crafting book after obtaining amethyst. The military layer stripes scheduled and occupied cities while preserving the underlying sovereignty colors. A marker's status is sent only to members of its war, within the existing map snapshot. The map can open a selected city or military objective. Ordinary claims continue to use the existing town permissions and chunk checks.
+Open Nations from the survival inventory or with `/regnum menu`. The overview links to city and state records, territory management, diplomacy, wars, Economy and the atlas. The M key opens the atlas directly. Find the City and State Obelisk recipes in the crafting book after obtaining amethyst. The military layer stripes scheduled and occupied cities while preserving the underlying sovereignty colors. A marker's status is sent only to members of its war, within the existing map snapshot. The map can open a selected city, its sovereign polity’s diplomacy record or a military objective. Closing a contextual record returns to the same selection and zoom. Ordinary claims continue to use the existing town permissions and chunk checks.
 
 ## Government
 
@@ -59,6 +59,8 @@ Registry schema 12 extends interstate contracts to independent city polities. Ol
 | Server authorization and recovery | Existing gates recheck server authority. Installed Regnum Auth also gates Nations requests and siege presence. Disbanding either state during war is blocked. |
 | Persistence | Legacy UUIDs and unknown formats are retained. GameTests cover the treaty and migration boundaries. Crash and restart scenarios on the assembled multiplayer pack remain separate validation. |
 
+The diplomacy directory shows a selected polity’s government, known leader, treaty partners, active opponents and bilateral claim counts. One detail request carries up to eight names per relation. Third-party pending proposals and claim locations are excluded.
+
 ## Navigation audit
 
 Counts below are screen transitions from the listed starting surface. They were obtained by tracing the navigation handlers for both versions. Searches, row selection inside a screen and final confirmation are separate interactions.
@@ -68,6 +70,7 @@ Counts below are screen transitions from the listed starting surface. They were 
 | Open politics from survival inventory | Close inventory and use the command or an obelisk. | One button opens the overview. |
 | Reach war status from Nations | Two transitions through Diplomacy. | One transition from the overview. |
 | Review a specific opponent from Nations | One transition to Diplomacy, then browse pages. | One transition to Diplomacy, then search or filter before selecting a row. |
+| Open the polity for a claimed chunk | Return to Nations, open Diplomacy and locate the polity. | Select the chunk and use the map’s Diplomacy action. |
 | Open an objective from its atlas marker | Return to Nations and find the objective from Warfare. | One transition from the military layer. |
 | Open a treasury from its city or state folio | One transition to the existing Economy integration. | One transition to the same Economy integration. |
 | Conclude an occupation from its record | A historical record had no settlement action. | Open an offer or capitulation confirmation directly from the occupation. |

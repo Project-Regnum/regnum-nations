@@ -10,45 +10,53 @@ import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 import static dev.sakhno.regnum.nations.networking.InterstatePayloads.PAGE_SIZE;
 
-/** On-demand server snapshots. No optimistic relations, client authority or hover descriptions. */
+/** On-demand server snapshots. No optimistic relations or client authority. */
 public final class DiplomacyScreen extends RoyalScreen {
-    private final KingdomManagementScreen parent;
+    private final Screen parent;
+    private UUID focus;
     private State state;
+    private Profile profile;
     private Tab tab=Tab.KINGDOMS;
     private Filter filter=Filter.ALL;
     private String search="";
     private long searchDue;
     private net.minecraft.client.gui.components.EditBox searchBox;
-    private int page,offset,visible,sequence,listTop,actionsY;
+    private int page,offset,visible,sequence,listTop,actionsY,returnPage,returnOffset;
     private UUID selected;
     private Entry confirming;
     private Action confirmation;
     private Component feedback=message("loading");
-    private boolean initial=true,pendingRead,failed,detail;
+    private boolean initial=true,pendingRead,failed,detail,direct;
     private long sent;
     private FolioBounds bounds;
     private final List<Runnable> availability=new ArrayList<>();
-    public DiplomacyScreen(KingdomManagementScreen parent) { super(message("title")); this.parent=parent; }
+    public DiplomacyScreen(KingdomManagementScreen parent) { this(parent,null); }
+    DiplomacyScreen(Screen parent,UUID focus) {
+        super(message("title")); this.parent=parent; this.focus=focus;
+    }
     static Component message(String key,Object... args) { return Component.translatable("diplomacy.regnum-nations."+key,args); }
     private static String key(Enum<?> value) { return value.name().toLowerCase(Locale.ROOT); }
     private boolean busy() { return sent!=0||pendingRead; }
     private Entry selected() { return state==null?null:state.entries().stream().filter(e -> e.kingdom().equals(selected)).findFirst().orElse(null); }
     private boolean mutable() { return !busy()&&state!=null&&state.manage()&&confirmation==null&&canMutate(); }
-    private void button(int x,int y,int w,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) {
+    private Button button(int x,int y,int w,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) {
         Button b=addRenderableWidget(new RoyalButton(x,y,w,label,ignored -> action.run(),style));
-        b.setTooltip(null);
+        if (font.width(label)<=w-12) b.setTooltip(null);
         availability.add(() -> b.active=enabled.getAsBoolean());
         if (label.equals(text("cancel"))) setInitialFocus(b);
+        return b;
     }
     @Override protected void init() {
         availability.clear(); bounds=folioBounds(width,height,720,460); int w=bounds.contentWidth(),third=(w-2*GAP)/3;
         for (Tab value:Tab.values()) {
             int index=value.ordinal();
-            button(bounds.left()+index*(third+GAP),bounds.y()+43,third,message("tab."+key(value)),() -> { tab=value; page=offset=0; selected=null; detail=false; read(); },
+            button(bounds.left()+index*(third+GAP),bounds.y()+43,third,message("tab."+key(value)),() -> { tab=value; page=offset=0; selected=null; detail=direct=false; read(); },
                     () -> !busy()&&confirmation==null&&(value==Tab.KINGDOMS||state!=null&&state.manage()),ButtonStyle.NORMAL);
         }
         button(bounds.right()-104,bounds.y()+12,104,WarfareScreen.message("title"),() -> minecraft.setScreen(new WarfareScreen(this)),
@@ -76,7 +84,7 @@ public final class DiplomacyScreen extends RoyalScreen {
             button(bounds.left(),y,half,message("confirm"),() -> send(confirmation,confirming),() -> !busy()&&canMutate(),ButtonStyle.DANGER);
             button(bounds.left()+half+GAP,y,half,text("cancel"),() -> { confirmation=null; confirming=null; rebuildWidgets(); },() -> !busy(),ButtonStyle.NORMAL);
         } else {
-            if (detail&&selected()!=null) addRenderableWidget(paragraph(font,bounds.left(),listTop,w-GAP,Math.max(CONTROL,actionsY-listTop-GAP),details(selected())));
+            if (detail&&selected()!=null) addRenderableWidget(paragraph(font,bounds.left(),listTop,w-26,Math.max(CONTROL,actionsY-listTop-GAP),details(selected())));
             else if (state==null||state.entries().isEmpty()) addRenderableWidget(paragraph(font,bounds.left(),listTop,w-GAP,Math.max(CONTROL,actionsY-listTop-GAP),message("empty")));
             else {
                 offset=Math.clamp(offset,0,Math.max(0,state.entries().size()-1));
@@ -85,16 +93,21 @@ public final class DiplomacyScreen extends RoyalScreen {
                     Component status=state.kingdom()==null?message("no_relation"):message("relation."+key(entry.relation()));
                     if (entry.invitation()!=null) status=status.copy().append(" · ").append(message(entry.incoming()?"incoming":"outgoing"));
                     button(bounds.left()+22,listTop+(i-offset)*(CONTROL+2),w-22,message("row",entry.name(),status),
-                            () -> { selected=entry.kingdom(); detail=true; feedback=message(state.manage()?"detail_ready":"read_only"); rebuildWidgets(); },() -> !busy(),entry.kingdom().equals(selected)?ButtonStyle.PRIMARY:ButtonStyle.NORMAL);
+                            () -> openDetail(entry),() -> !busy(),entry.kingdom().equals(selected)?ButtonStyle.PRIMARY:ButtonStyle.NORMAL);
                 }
             }
             List<Action> actions=actions();
             for (int i=0;i<actions.size();i++) action(i%3,i/3,actions.get(i));
             int y=bounds.footerY()-CONTROL-GAP;
-            if (detail) button(bounds.left(),y,100,message("back"),() -> { detail=false; selected=null; rebuildWidgets(); },() -> !busy(),ButtonStyle.NORMAL);
+            if (detail) button(bounds.left(),y,100,message("back"),() -> {
+                detail=false; selected=null;
+                if (direct) { direct=false; page=returnPage; offset=returnOffset; read(); }
+                rebuildWidgets();
+            },() -> !busy(),ButtonStyle.NORMAL);
             else {
-                button(bounds.left(),y,54,message("previous"),() -> turn(-1),() -> !busy()&&(offset>0||page>0),ButtonStyle.NORMAL);
-                button(bounds.right()-54,y,54,message("next"),() -> turn(1),() -> !busy()&&state!=null&&(offset+visible<state.entries().size()||(page+1)*PAGE_SIZE<state.matches()),ButtonStyle.NORMAL);
+                int pageWidth=Math.max(font.width(message("previous")),font.width(message("next")))+12;
+                button(bounds.left(),y,pageWidth,message("previous"),() -> turn(-1),() -> !busy()&&(offset>0||page>0),ButtonStyle.NORMAL);
+                button(bounds.right()-pageWidth,y,pageWidth,message("next"),() -> turn(1),() -> !busy()&&state!=null&&(offset+visible<state.entries().size()||(page+1)*PAGE_SIZE<state.matches()),ButtonStyle.NORMAL);
             }
         }
         int half=(w-GAP)/2;
@@ -104,13 +117,23 @@ public final class DiplomacyScreen extends RoyalScreen {
         if (initial) { initial=false; read(); }
     }
     private Component details(Entry e) {
-        var text=message("row",e.name(),message("relation."+key(e.relation()))).copy();
+        var text=message("row",e.name(),state.kingdom()==null?message("no_relation"):message("relation."+key(e.relation()))).copy();
+        if (profile!=null&&profile.polity().equals(e.kingdom())) {
+            var form=profile.form().equals("independent")?message("profile.independent"):Component.translatable("governance.regnum-nations."+profile.form());
+            text.append("\n").append(form);
+            if (!profile.leader().isEmpty()) text.append(" · ").append(message("profile.leader",profile.leader()));
+            if (!profile.allies().isEmpty()) text.append("\n").append(message("profile.allies",String.join(", ",profile.allies())));
+            if (!profile.pacts().isEmpty()) text.append("\n").append(message("profile.pacts",String.join(", ",profile.pacts())));
+            if (!profile.enemies().isEmpty()) text.append("\n").append(message("profile.enemies",String.join(", ",profile.enemies())));
+            if (profile.ourClaims()>0||profile.theirClaims()>0)
+                text.append("\n").append(message("profile.claims",profile.ourClaims(),profile.theirClaims()));
+        }
         if (e.relationSince()>0) text.append("\n").append(message("since",date(e.relationSince())));
         if (e.invitation()!=null) {
             Component sender=Component.literal(e.incoming()?e.name():state.name());
             Component recipient=Component.literal(e.incoming()?state.name():e.name());
             text.append("\n\n").append(message("proposal_detail",message("proposal."+key(e.proposalType())),sender,recipient,
-                    date(e.createdAt()),date(e.expiresAt()),Math.max(0,(e.expiresAt()-System.currentTimeMillis()+999)/1000)));
+                    date(e.createdAt()),date(e.expiresAt())));
         }
         if (e.relation()==Relation.HOSTILE) text.append("\n").append(message("hostile_detail",message(e.ownHostility()?"yes":"no"),message(e.theirHostility()?"yes":"no")));
         if (e.relation()==Relation.AT_WAR) text.append("\n").append(message("war_by",e.kingdom().equals(e.warDeclarer())?e.name():state.name())).append("\n").append(message("war_detail"));
@@ -122,17 +145,26 @@ public final class DiplomacyScreen extends RoyalScreen {
     private static String date(long time) {
         return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z").withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.ofEpochMilli(time));
     }
+    private void openDetail(Entry entry) {
+        returnPage=page; returnOffset=offset;
+        selected=entry.kingdom(); detail=true; profile=null;
+        feedback=message(state.manage()?"detail_ready":"read_only");
+        if (ClientPlayNetworking.canSend(Browse.TYPE)) { direct=true; read(); }
+        rebuildWidgets();
+    }
     private List<Action> actions() {
         Entry e=selected();
         if (!detail||e==null||state==null||!state.manage()) return List.of();
-        if (e.invitation()!=null) return e.incoming()?List.of(Action.ACCEPT,Action.REJECT):List.of(Action.CANCEL);
-        return switch (e.relation()) {
+        if (e.invitation()!=null) return (e.incoming()?List.of(Action.ACCEPT,Action.REJECT):List.of(Action.CANCEL))
+                .stream().filter(this::authorized).toList();
+        List<Action> possible=switch (e.relation()) {
             case NEUTRAL -> List.of(Action.INVITE,Action.PROPOSE_PACT,Action.HOSTILE,Action.DECLARE_WAR);
             case HOSTILE -> List.of(Action.PROPOSE_PEACE,Action.DECLARE_WAR,e.ownHostility()?Action.NEUTRAL:Action.HOSTILE);
             case ALLIED -> List.of(Action.TERMINATE);
             case NON_AGGRESSION -> List.of(Action.END_PACT);
             case AT_WAR -> List.of(Action.PROPOSE_PEACE);
         };
+        return possible.stream().filter(this::authorized).toList();
     }
     private boolean authorized(Action action) {
         if (state==null) return false;
@@ -147,13 +179,17 @@ public final class DiplomacyScreen extends RoyalScreen {
     }
     private void action(int column,int row,Action action) {
         int w=(bounds.contentWidth()-2*GAP)/3;
-        button(bounds.left()+column*(w+GAP),actionsY+row*(CONTROL+GAP),w,message("action."+key(action)),() -> {
+        Component full=message("action."+key(action));
+        Component label=font.width(full)>w-12?message("compact."+key(action)):full;
+        var button=button(bounds.left()+column*(w+GAP),actionsY+row*(CONTROL+GAP),w,label,() -> {
             if (action==Action.DECLARE_WAR&&selected()!=null) {
                 minecraft.setScreen(new WarfareScreen(this,selected().kingdom(),dev.sakhno.regnum.nations.networking.WarfarePayloads.Tab.DECLARATION));
-            } else if (action==Action.ACCEPT&&selected()!=null&&selected().proposalType()==ProposalType.PEACE&&selected().relation()==Relation.AT_WAR) {
-                minecraft.setScreen(new WarfareScreen(this,null,dev.sakhno.regnum.nations.networking.WarfarePayloads.Tab.PEACE));
+            } else if (selected()!=null&&selected().relation()==Relation.AT_WAR&&(action==Action.PROPOSE_PEACE
+                    ||action==Action.ACCEPT&&selected().proposalType()==ProposalType.PEACE)) {
+                minecraft.setScreen(new WarfareScreen(this,selected().kingdom(),dev.sakhno.regnum.nations.networking.WarfarePayloads.Tab.PEACE));
             } else { confirmation=action; confirming=selected(); rebuildWidgets(); }
         },() -> mutable()&&authorized(action),action==Action.HOSTILE||action==Action.DECLARE_WAR||action==Action.TERMINATE||action==Action.END_PACT?ButtonStyle.DANGER:ButtonStyle.NORMAL);
+        if (label!=full) button.setTooltip(Tooltip.create(full));
     }
     private void read() {
         if (!canRead()) { pendingRead=true; return; }
@@ -164,7 +200,8 @@ public final class DiplomacyScreen extends RoyalScreen {
         if (action!=Action.VIEW) mutationSent();
         sequence=nextSequence(); sent=System.currentTimeMillis(); failed=false;
         if (action==Action.VIEW&&ClientPlayNetworking.canSend(Browse.TYPE)) {
-            ClientPlayNetworking.send(new Browse(sequence,tab,page,search,filter));
+            UUID targetPolity=direct?selected:focus;
+            ClientPlayNetworking.send(new Browse(sequence,tab,page,targetPolity==null?search:"",targetPolity==null?filter:Filter.ALL,targetPolity));
         } else ClientPlayNetworking.send(new Request(sequence,action,tab,page,state==null?null:state.kingdom(),
                 target==null?null:target.kingdom(),target==null?null:target.revision(),target==null?null:target.invitation()));
         availability.forEach(Runnable::run);
@@ -173,11 +210,17 @@ public final class DiplomacyScreen extends RoyalScreen {
         if (sent==0||reply.sequence()!=sequence) return;
         boolean focused=searchBox!=null&&getFocused()==searchBox;
         invalidated=false; sent=0; pendingRead=false; state=reply; tab=reply.tab(); page=reply.page(); confirmation=null; confirming=null;
-        if (selected()==null) { selected=null; detail=false; }
+        if (focus!=null) { selected=focus; detail=direct=true; focus=null; }
+        if (selected()==null) { selected=null; detail=direct=false; }
         failed=!reply.result().isEmpty()&&!reply.success();
         feedback=reply.result().isEmpty()?message(reply.manage()?"ready":"read_only"):Component.translatable(reply.result());
         rebuildWidgets();
         if (focused&&searchBox!=null) { setFocused(searchBox); searchBox.moveCursorToEnd(false); }
+    }
+    public void acceptProfile(Profile reply) {
+        if (reply.sequence()!=sequence||!detail||confirmation!=null||!reply.polity().equals(selected)) return;
+        profile=reply;
+        rebuildWidgets();
     }
     private void turn(int direction) {
         if (state==null) return;
@@ -187,8 +230,11 @@ public final class DiplomacyScreen extends RoyalScreen {
     }
     private boolean invalidated;
     public void invalidate() {
-        invalidated=true; state=null; confirmation=null; selected=null; detail=false;
-        parent.invalidate();
+        invalidated=true; state=null; profile=null; confirmation=null;
+        if (direct) { focus=selected; direct=false; }
+        selected=null; detail=false;
+        if (parent instanceof KingdomManagementScreen menu) menu.invalidate();
+        if (parent instanceof PoliticalMapScreen map) map.invalidate();
         rebuildWidgets();
     }
     @Override public void tick() {
@@ -205,7 +251,10 @@ public final class DiplomacyScreen extends RoyalScreen {
         availability.forEach(Runnable::run);
     }
     @Override public void onClose() {
-        if (confirmation!=null) { confirmation=null; confirming=null; rebuildWidgets(); return; } parent.refreshOnOpen(); minecraft.setScreen(parent); }
+        if (confirmation!=null) { confirmation=null; confirming=null; rebuildWidgets(); return; }
+        if (parent instanceof KingdomManagementScreen menu) menu.refreshOnOpen();
+        minecraft.setScreen(parent);
+    }
     @Override public Component getNarrationMessage() { return title.copy().append(". ").append(feedback); }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         g.fill(0,0,width,height,BACKGROUND); AtlasGraphics.folio(g,bounds.x(),bounds.y(),bounds.width(),bounds.height());
@@ -217,6 +266,7 @@ public final class DiplomacyScreen extends RoyalScreen {
         g.drawString(font,ellipsize(font,feedback,bounds.contentWidth()),bounds.left(),bounds.y()+(searchBox==null?70:92),failed?ERROR:MUTED,false);
         if (state!=null&&confirmation==null&&!detail) g.drawCenteredString(font,message("page",page+1,Math.max(1,(state.matches()+PAGE_SIZE-1)/PAGE_SIZE)),bounds.left()+bounds.contentWidth()/2,bounds.footerY()-CONTROL-GAP+6,MUTED);
         super.render(g,mx,my,delta);
+        if (detail&&selected()!=null) NationsIdentity.drawKingdomArms(g,selected,bounds.right()-20,listTop,16,20);
         if (state!=null&&confirmation==null&&!detail) for (int i=offset;i<Math.min(state.entries().size(),offset+visible);i++) {
             var e=state.entries().get(i);
             NationsIdentity.drawKingdomArms(g,e.kingdom(),bounds.left()+1,listTop+(i-offset)*(CONTROL+2),16,20);

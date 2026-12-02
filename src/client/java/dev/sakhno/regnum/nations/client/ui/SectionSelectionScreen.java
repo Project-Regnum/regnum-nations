@@ -19,11 +19,12 @@ final class SectionSelectionScreen extends RoyalScreen {
     }
     @Override protected void init() {
         bounds=folioBounds(width,height,360,Math.min(300,labels.size()*(CONTROL+GAP)+86));
-        capacity=Math.max(1,(bounds.footerY()-bounds.y()-HEADER-GAP*2)/(CONTROL+GAP));
+        int firstRow=bounds.y()+HEADER+GAP;
+        capacity=Math.max(1,(bounds.footerY()-firstRow)/(CONTROL+GAP));
         page=Math.clamp(page,0,Math.max(0,(labels.size()-1)/capacity));
         for (int i=page*capacity;i<Math.min(labels.size(),(page+1)*capacity);i++) {
             final int index=i;
-            addRenderableWidget(new RoyalButton(bounds.left(),bounds.y()+HEADER+GAP+(i%capacity)*(CONTROL+GAP),bounds.contentWidth(),labels.get(i),b -> {
+            addRenderableWidget(new RoyalButton(bounds.left(),firstRow+(i%capacity)*(CONTROL+GAP),bounds.contentWidth(),labels.get(i),b -> {
                 minecraft.setScreen(parent); select.accept(index);
             }));
         }

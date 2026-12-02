@@ -673,6 +673,7 @@
   "diplomacy.regnum-nations.notification.expired": "%1$s ↔ %2$s: %3$s proposal expired.",
   "diplomacy.regnum-nations.notification.revoked": "%1$s ↔ %2$s: %3$s proposal revoked because its issuer lost authority.",
   "diplomacy.regnum-nations.notification.war": "%s has declared war on %s.",
+  "diplomacy.regnum-nations.notification.affiliation": "Diplomatic relations between %s and %s ended after a change in sovereignty.",
   "diplomacy.regnum-nations.notification.dissolved": "Diplomatic relations between %s and %s ended following dissolution.",
   "diplomacy.regnum-nations.notification.relation": "Diplomatic relations between %s and %s have changed.",
   "diplomacy.regnum-nations.war_by": "War declared by %s",

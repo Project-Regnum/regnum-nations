@@ -673,6 +673,7 @@
   "diplomacy.regnum-nations.notification.expired": "%1$s ↔ %2$s: термін пропозиції «%3$s» сплив.",
   "diplomacy.regnum-nations.notification.revoked": "%1$s ↔ %2$s: пропозицію «%3$s» відкликано через втрату повноважень її автора.",
   "diplomacy.regnum-nations.notification.war": "%s оголошує війну %s.",
+  "diplomacy.regnum-nations.notification.affiliation": "Дипломатичні відносини між %s і %s припинено після зміни суверенітету.",
   "diplomacy.regnum-nations.notification.dissolved": "Дипломатичні відносини між %s і %s припинено через розпуск королівства.",
   "diplomacy.regnum-nations.notification.relation": "Дипломатичні відносини між %s і %s змінилися.",
   "diplomacy.regnum-nations.war_by": "Війну оголошено: %s",

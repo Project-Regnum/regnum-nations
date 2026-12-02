@@ -329,7 +329,7 @@ public final class DiplomacyService {
             case REVOKED -> "revoked";
             case WAR_DECLARED -> "war";
             case CAPITULATED -> "peace";
-            case KINGDOM_DISSOLVED -> "dissolved";
+            case KINGDOM_DISSOLVED -> affiliatedCity(data,pair.first())||affiliatedCity(data,pair.second())?"affiliation":"dissolved";
             default -> "relation";
         };
         boolean officials=kind==PROPOSED||kind==REJECTED||kind==CANCELLED||kind==EXPIRED||kind==REVOKED;
@@ -351,6 +351,10 @@ public final class DiplomacyService {
             if (kind==WAR_DECLARED) ChatUi.warn(player, notification, false);
             else ChatUi.notify(player, notification, false);
         }
+    }
+    private static boolean affiliatedCity(KingdomSavedData data,UUID id) {
+        var city=data.settlement(id);
+        return city!=null&&city.sovereign()!=null;
     }
     private static Component polityName(KingdomSavedData data,UUID id,KingdomSavedData.Polity polity) {
         if (polity!=null) return Component.literal(polity.name().display());

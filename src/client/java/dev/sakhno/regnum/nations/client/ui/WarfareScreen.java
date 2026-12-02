@@ -48,9 +48,10 @@ public final class WarfareScreen extends RoyalScreen {
         if (selected!=null) {
             addRenderableWidget(paragraph(font,bounds.left(),top,w-GAP,Math.max(CONTROL,actionsY-top-GAP),details(selected)));
             var actions=actions(selected).stream().filter(this::authorized).toList();
+            int actionWidth=actions.isEmpty()?0:(w-(actions.size()-1)*GAP)/actions.size();
             for (int i=0;i<actions.size();i++) {
                 Action action=actions.get(i); Entry target=selected;
-                button(bounds.left()+i*(third+GAP),actionsY,third,label(action,target),() -> confirm(action,target),
+                button(bounds.left()+i*(actionWidth+GAP),actionsY,actionWidth,label(action,target),() -> confirm(action,target),
                         () -> !busy()&&canMutate()&&(
                                 action!=Action.OFFER_CESSION&&action!=Action.OFFER_INDEPENDENCE&&action!=Action.CAPITULATE
                                 &&action!=Action.DECLARE_RECOVERY&&action!=Action.DECLARE_LIBERATION||target.transferError().isEmpty()),action==Action.WITHDRAW||action==Action.CANCEL_OBJECTIVE?ButtonStyle.DANGER:ButtonStyle.PRIMARY);

@@ -50,14 +50,14 @@ Registry schema 12 extends interstate contracts to independent city polities. Ol
 | --- | --- |
 | City and state founding | Eligible obelisk interactions already carry server-owned identity. The new overview links to city and state screens. Founding still starts at the obelisk. |
 | Citizenship and appointments | Existing city rosters, invitations and separate city and state permissions are reused. Contextual layouts outside the overview have their existing behavior. |
-| Monarchy, republic, council and elections | Existing server charters are reused. Government composition follows the active form and adds named choices for successors, motion targets and appointments. Full multiplayer election and scale review remain pending. |
+| Monarchy, republic, council and elections | Existing server charters are reused. Government composition follows the active form and adds named choices for successors, motion targets and appointments. Two clients tested a council vote, the transition to a republic and an election. |
 | Diplomacy, alliances and claims | Existing bilateral treaty and claim rules govern war eligibility. Recovery checks a real claim. The directory includes search and filters for states and independent cities. |
 | Warfare and siege | Historical pending results were a dead end. Format 2 records live occupation, cession and independence. Treaties can waive a claim, cede a single city or cede all eligible occupations on both sides together. |
 | Territory and protection | Claims retain city UUIDs. War grants objective presence and leaves block, container and Economy access checks in place. Mojang PvP and the Economy death-penalty setting still apply. |
-| Heraldry and atlas | Existing rendering and exploration cache are reused. The military layer adds status without sending terrain. Full map, locale and GUI scale validation remains pending. |
-| Economy | API v1 entity references and permissions are reused. Economy remains responsible for funds, taxes, NPCs and listings. Verify launch with the strict lock and live operations during cession. |
+| Heraldry and atlas | Existing rendering and exploration cache are reused. The military layer adds status without sending terrain. The atlas returns to the same selection after viewing a diplomacy record. Folios use a compact section chooser when full tab labels would no longer fit. |
+| Economy | API v1 entity references and permissions are reused. A live war ended with the city's market, pending order and municipal balance preserved. A second purchase used the same order and paid a new municipal market fee. |
 | Server authorization and recovery | Existing gates recheck server authority. Installed Regnum Auth also gates Nations requests and siege presence. Disbanding either state during war is blocked. |
-| Persistence | Legacy UUIDs and unknown formats are retained. GameTests cover the treaty and migration boundaries. Crash and restart scenarios on the assembled multiplayer pack remain separate validation. |
+| Persistence | Legacy UUIDs and unknown formats are retained. GameTests cover the treaty and migration boundaries. Two clients completed a peace offer across a dedicated server restart. Hard-stop durability is subject to the last successful world save. |
 
 The diplomacy directory shows a selected polity’s government, known leader, treaty partners, active opponents and bilateral claim counts. One detail request carries up to eight names per relation. Third-party pending proposals and claim locations are excluded.
 
@@ -74,3 +74,9 @@ Counts below are screen transitions from the listed starting surface. They were 
 | Open an objective from its atlas marker | Return to Nations and find the objective from Warfare. | One transition from the military layer. |
 | Open a treasury from its city or state folio | One transition to the existing Economy integration. | One transition to the same Economy integration. |
 | Conclude an occupation from its record | A historical record had no settlement action. | Open an offer or capitulation confirmation directly from the occupation. |
+
+## Dedicated server verification
+
+An isolated Fabric 1.21.1 server loaded Nations, Economy, World, Professions, Agriculture, Additions, Libations and Auth. The playtest used four player accounts with up to two connected clients at a time. It covered state and city founding, Auth, an alliance, contested control, defender and attacker victories, occupation, ratification after restart and capitulation. The server console supplied the fixtures and advanced the election clock.
+
+The city that capitulated kept its municipality, private chest, market and five copper in municipal funds. A subsequent market trade succeeded and the municipal balance reached ten copper. The conquering state’s ruler could still trade and was denied access to the private chest. The live tests covered two locales and GUI Scales 2–4. The automated layout run covered both locales with prepared server snapshots. A command-free survival playthrough from a clean world and a larger population test remain open.

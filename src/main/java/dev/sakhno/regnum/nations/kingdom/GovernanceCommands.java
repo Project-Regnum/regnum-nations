@@ -115,7 +115,7 @@ final class GovernanceCommands {
             UUID target = s.id("member");
             requireMonarch(s);
             Governance.check(s.data.kingdomRole(s.scope,target)!=null && !s.actor().equals(target));
-            s.prepare(label("establish",label("council"),target.toString()),
+            s.prepare(label("establish",label("council"),GovernanceViews.playerName(s,target)),
                     fresh -> fresh.gov().establish(fresh.scope,fresh.actor(),Governance.Form.COUNCIL,target,7,fresh.now));
         }))));
         scope.then(literal("term").then(argument("days",IntegerArgumentType.integer(1,365)).executes(c -> run(c,s -> {
@@ -132,6 +132,7 @@ final class GovernanceCommands {
             Governance.check(pending != null && pending.current(s,s.id("token")));
             pending.operation.apply(s);
             s.player.sendSystemMessage(label("done"));
+            GovernanceViews.show(s,s.data.byId(s.scope)==null?"municipal":"overview",0);
         }))));
         scope.then(literal("nominate").then(uuid("ballot").executes(c -> run(c,s -> {
             s.gov().nominate(s.scope,s.actor(),s.id("ballot"),s.now); GovernanceViews.show(s,"ballot",0);
@@ -139,6 +140,28 @@ final class GovernanceCommands {
         scope.then(literal("vote").then(uuid("ballot").then(uuid("candidate").executes(c -> run(c,s -> {
             s.gov().vote(s.scope,s.actor(),s.id("ballot"),s.id("candidate"),s.now); GovernanceViews.show(s,"ballot",0);
         })))));
+        var choose=literal("choose");
+        for (var route:GovernanceViews.Choice.values()) {
+            var name=route.name().toLowerCase(Locale.ROOT);
+            choose.then(literal(name).executes(c -> run(c,s -> GovernanceViews.choices(s,route,0)))
+                    .then(argument("page",IntegerArgumentType.integer(0,1000000))
+                            .executes(c -> run(c,s -> GovernanceViews.choices(s,route,IntegerArgumentType.getInteger(c,"page"))))));
+        }
+        var targetMotion=literal("motion");
+        for (var motion:Governance.Motion.values()) {
+            var name=motion.name().toLowerCase(Locale.ROOT);
+            targetMotion.then(literal(name).executes(c -> run(c,s -> GovernanceViews.motionTargets(s,motion,0)))
+                    .then(argument("page",IntegerArgumentType.integer(0,1000000))
+                            .executes(c -> run(c,s -> GovernanceViews.motionTargets(s,motion,IntegerArgumentType.getInteger(c,"page"))))));
+        }
+        choose.then(targetMotion);
+        for (boolean city:List.of(true,false)) {
+            choose.then(literal(city?"city_appointment":"state_appointment").then(argument("office",StringArgumentType.word())
+                    .executes(c -> run(c,s -> GovernanceViews.appointmentTargets(s,city,StringArgumentType.getString(c,"office"),0)))
+                    .then(argument("page",IntegerArgumentType.integer(0,1000000)).executes(c -> run(c,s ->
+                            GovernanceViews.appointmentTargets(s,city,StringArgumentType.getString(c,"office"),IntegerArgumentType.getInteger(c,"page")))))));
+        }
+        scope.then(choose);
         var propose = literal("propose");
         for (var motion : Governance.Motion.values()) propose.then(literal(motion.name().toLowerCase(Locale.ROOT)).then(citizen("target",false).executes(c -> run(c,s -> {
             s.gov().propose(s.scope,s.actor(),motion,s.id("target"),s.now); GovernanceViews.show(s,"ballot",0);
@@ -163,7 +186,7 @@ final class GovernanceCommands {
         scope.then(literal("mayor").then(citizen("target",true).executes(c -> run(c,s -> {
             UUID target = s.id("target");
             Governance.check(s.data.role(s.scope,s.actor()) == CityRole.OWNER && s.data.isCitizen(s.scope,target) && !target.equals(s.actor()));
-            s.prepare(label("mayor",target.toString()),fresh -> {
+            s.prepare(label("mayor",GovernanceViews.playerName(s,target)),fresh -> {
                 Governance.check(fresh.data.role(fresh.scope,fresh.actor()) == CityRole.OWNER);
                 fresh.data.transferSettlement(fresh.scope,target);
             });

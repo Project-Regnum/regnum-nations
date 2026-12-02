@@ -1035,5 +1035,18 @@
   "warfare.regnum-nations.control_contested": "Контроль оспорюється",
   "warfare.regnum-nations.control_attacker": "Ціль контролюють нападники",
   "warfare.regnum-nations.control_defender": "Ціль контролюють захисники",
-  "warfare.regnum-nations.control_empty": "У зоні контролю нікого немає"
+  "warfare.regnum-nations.control_empty": "У зоні контролю нікого немає",
+  "ui.regnum-nations.government": "Уряд",
+  "ui.regnum-nations.municipal_government": "Врядування міста",
+  "governance.regnum-nations.unknown_player": "Невідомий мешканець",
+  "governance.regnum-nations.choice.council": "Оберіть члена ради",
+  "governance.regnum-nations.choice.mayor": "Оберіть наступника",
+  "governance.regnum-nations.choice.motions": "Оберіть пропозицію",
+  "governance.regnum-nations.choice.city_posts": "Оберіть міську посаду",
+  "governance.regnum-nations.choice.state_posts": "Оберіть державну посаду",
+  "governance.regnum-nations.remove_appointment": "Відкликати призначення",
+  "governance.regnum-nations.empty_choices": "Доступних варіантів поки немає.",
+  "governance.regnum-nations.office_name": "Назва посади (малі латинські літери, цифри, підкреслення)",
+  "governance.regnum-nations.election_phase": "%s · зміна фази на %s-й день світу",
+  "governance.regnum-nations.back": "Назад"
 }

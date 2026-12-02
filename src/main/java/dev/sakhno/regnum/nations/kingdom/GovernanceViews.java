@@ -7,6 +7,7 @@ import dev.sakhno.regnum.nations.networking.GovernancePage.Row;
 import static dev.sakhno.regnum.nations.kingdom.GovernanceCommands.label;
 
 final class GovernanceViews {
+    enum Choice { COUNCIL, MAYOR, MOTIONS, CITY_POSTS, STATE_POSTS }
     static final List<String> SECTIONS = List.of("overview","constitution","offices","citizens","ballot","municipal","results","history");
     private final GovernanceCommands.Session s;
     private final String root;
@@ -18,9 +19,17 @@ final class GovernanceViews {
     private void info(Component text) { rows.add(new Row(text,"")); }
     private void action(Component text,String suffix) { rows.add(new Row(text,root+suffix)); }
     private void input(String key,String suffix) { rows.add(new Row(label(key),"/"+root+suffix)); }
-    private String name(UUID id) {
-        var profile=s.player().server.getProfileCache();
-        return profile == null ? id.toString() : profile.get(id).map(p -> p.getName()).orElse(id.toString());
+    static Object playerName(GovernanceCommands.Session session,UUID id) {
+        var online=session.player().server.getPlayerList().getPlayer(id);
+        if (online!=null) return online.getGameProfile().getName();
+        var profile=session.player().server.getProfileCache();
+        return profile==null?label("unknown_player"):profile.get(id)
+                .<Object>map(p -> p.getName()).orElseGet(() -> label("unknown_player"));
+    }
+    private Object name(UUID id) { return playerName(s,id); }
+    private Component person(UUID id) {
+        Object display=name(id);
+        return display instanceof Component component?component:Component.literal(display.toString());
     }
     private Component term(Enum<?> value) { return label(value.name().toLowerCase(Locale.ROOT)); }
     private Object detail(String value) {
@@ -28,12 +37,75 @@ final class GovernanceViews {
         if(value.matches("[A-Z_]+")) return label(value.toLowerCase(Locale.ROOT));
         return value;
     }
-    private Component permission(Enum<?> p) {
-        String key=p.name().toLowerCase(Locale.ROOT);
-        if(key.startsWith("economy_")) return Component.translatable("economy.regnum-nations.permission."+key);
-        if(Set.of("build","interact","manage_claims","invite","manage_members").contains(key))
-            return Component.translatable("citizen.regnum-nations.permission."+key);
-        return label("permission."+key);
+    static void choices(GovernanceCommands.Session session,Choice route,int page) {
+        var view=new GovernanceViews(session);
+        var data=session.data(); UUID id=session.scope(),actor=session.actor();
+        String command="choose "+route.name().toLowerCase(Locale.ROOT),back="constitution";
+        switch (route) {
+            case COUNCIL -> {
+                Governance.check(data.kingdomRole(id,actor)==KingdomRole.RULER&&session.gov().form(id)==Governance.Form.MONARCHY);
+                for (UUID member:data.kingdomMembers(id)) if (!member.equals(actor)) view.action(view.person(member),"council "+member);
+            }
+            case MAYOR -> {
+                Governance.check(data.role(id,actor)==CityRole.OWNER);
+                for (UUID member:data.citizens(id)) if (!member.equals(actor)&&data.byOwner(member)==null)
+                    view.action(view.person(member),"mayor "+member);
+                back="municipal";
+            }
+            case MOTIONS -> {
+                var members=data.kingdomMembers(id);
+                for (var motion:Governance.Motion.values())
+                    if (members.stream().anyMatch(t -> session.gov().mayPropose(id,actor,motion,t,session.now())))
+                        view.action(view.term(motion),"choose motion "+motion.name().toLowerCase(Locale.ROOT));
+                back="ballot";
+            }
+            case CITY_POSTS,STATE_POSTS -> {
+                boolean city=route==Choice.CITY_POSTS;
+                view.checkOfficeAuthority(city);
+                var offices=session.gov().offices(city,id);
+                if (offices!=null) {
+                    String routeName=city?"choose city_appointment ":"choose state_appointment ";
+                    for (String office:offices.definitions.keySet()) view.action(Component.literal(office),routeName+office);
+                    view.action(label("remove_appointment"),routeName+"none");
+                }
+                back=city?"municipal":"offices";
+            }
+        }
+        view.sendChoices(label("choice."+route.name().toLowerCase(Locale.ROOT)),command,back,page);
+    }
+    static void motionTargets(GovernanceCommands.Session session,Governance.Motion motion,int page) {
+        var view=new GovernanceViews(session);
+        String name=motion.name().toLowerCase(Locale.ROOT);
+        for (UUID member:session.data().kingdomMembers(session.scope()))
+            if (session.gov().mayPropose(session.scope(),session.actor(),motion,member,session.now()))
+                view.action(view.person(member),"propose "+name+" "+member);
+        view.sendChoices(view.term(motion),"choose motion "+name,"choose motions",page);
+    }
+    static void appointmentTargets(GovernanceCommands.Session session,boolean city,String office,int page) {
+        var view=new GovernanceViews(session);
+        view.checkOfficeAuthority(city);
+        var offices=session.gov().offices(city,session.scope());
+        Governance.check(offices!=null&&(office.equals("none")||offices.definitions.containsKey(office)));
+        var members=city?session.data().citizens(session.scope()):session.data().kingdomMembers(session.scope());
+        String action=city?"city_office":"state_office";
+        for (UUID member:members) {
+            if (office.equals("none")&&!offices.holders.containsKey(member)) continue;
+            view.action(view.person(member),action+" appoint "+office+" "+member);
+        }
+        view.sendChoices(office.equals("none")?label("remove_appointment"):Component.literal(office),
+                (city?"choose city_appointment ":"choose state_appointment ")+office,city?"choose city_posts":"choose state_posts",page);
+    }
+    private void checkOfficeAuthority(boolean city) {
+        Governance.check(city?s.data().role(s.scope(),s.actor())==CityRole.OWNER:s.data().kingdomRole(s.scope(),s.actor())==KingdomRole.RULER);
+    }
+    private void sendChoices(Component heading,String command,String back,int page) {
+        if (rows.isEmpty()) info(label("empty_choices"));
+        int start=Math.min(page*8,(rows.size()-1)/8*8);
+        var result=new ArrayList<>(rows.subList(start,Math.min(start+8,rows.size())));
+        if (start>0) result.add(new Row(label("previous"),root+command+" "+(start/8-1)));
+        if (start+8<rows.size()) result.add(new Row(label("next"),root+command+" "+(start/8+1)));
+        result.add(new Row(label("back"),root+back));
+        s.send(new GovernancePage(heading,result));
     }
     private void open(String section,int page) throws FoundingException {
         var data=s.data(); UUID id=s.scope(), actor=s.actor();
@@ -47,10 +119,17 @@ final class GovernanceViews {
         switch(section) {
             case "overview" -> {
                 info(label("head",term(c.form),name(state.rulerId())));
-                for (String other:SECTIONS) {
-                    if (other.equals("municipal") || other.equals(section) || other.equals("results") && c.lastResult==null) continue;
-                    action(label(other),other);
+                switch (c.form) {
+                    case MONARCHY -> info(label("monarchy_rules"));
+                    case REPUBLIC -> info(label("election_phase",term(c.stage),Math.ceilDiv(c.deadline,24000)));
+                    case COUNCIL -> info(label("quorum",c.seats.size()/2+1,c.seats.size()));
                 }
+                if (c.form!=Governance.Form.MONARCHY) action(label("ballot"),"ballot");
+                action(label("constitution"),"constitution");
+                action(label("offices"),"offices");
+                action(label("citizens"),"citizens");
+                if (c.lastResult!=null) action(label("results"),"results");
+                action(label("history"),"history");
                 var local=data.citizenCity(actor);
                 if(local!=null) rows.add(new Row(label("municipal"),"regnum government "+local.id()+" municipal"));
             }
@@ -64,26 +143,29 @@ final class GovernanceViews {
                     }
                 } else if(c.form==Governance.Form.MONARCHY && head) {
                     input("found_republic","republic ");
-                    input("found_council","council ");
+                    action(label("found_council"),"choose council");
                 } else if(c.form==Governance.Form.COUNCIL) info(label("quorum",c.seats.size()/2+1,c.seats.size()));
             }
             case "municipal","offices" -> {
                 var offices=g.offices(city,id);
                 if(city) info(label("local_head",name(data.settlement(id).ownerId())));
+                if (head||city&&data.role(id,actor)==CityRole.OWNER) {
+                    input("define",city?"city_office define ":"state_office define ");
+                    if (offices!=null&&!offices.definitions.isEmpty()) action(label("appoint"),city?"choose city_posts":"choose state_posts");
+                    if (city) action(label("select_mayor"),"choose mayor");
+                }
                 if(offices!=null) {
-                    offices.definitions.forEach((title,grants) -> info(label("entry",title,String.join(", ",grants))));
+                    offices.definitions.forEach((title,grants) -> {
+                        var listed=Component.empty();
+                        for (var grant:grants) {
+                            if (!listed.getSiblings().isEmpty()) listed.append(", ");
+                            listed.append(label("permission."+grant.toLowerCase(Locale.ROOT)));
+                        }
+                        info(label("entry",title,listed));
+                    });
                     offices.holders.forEach((holder,title) -> info(label("entry",name(holder),title)));
                 }
-                if(city) for (var p:CityPermission.values()) {
-                    if (CityPermissions.allows(data,data.settlement(id),actor,p)) info(label("permission",permission(p)));
-                } else for(var p:KingdomPermission.values()) {
-                    if (KingdomPermissions.allows(data,id,actor,p)) info(label("permission",permission(p)));
-                }
-                if (head || city && data.role(id,actor)==CityRole.OWNER) {
-                    String cmd=city?"city_office ":"state_office ";
-                    input("define",cmd+"define "); input("appoint",cmd+"appoint ");
-                    if(city) input("select_mayor","mayor ");
-                }
+
             }
             case "citizens" -> {
                 for (UUID p:data.kingdomMembers(id)) info(label("entry",name(p),Component.translatable("kingdom_admin.regnum-nations.role."+data.kingdomRole(id,p).name().toLowerCase(Locale.ROOT))));
@@ -112,7 +194,7 @@ final class GovernanceViews {
                     for(UUID candidate:c.candidates) if(!c.departed.contains(candidate)) {
                         if(eligible && c.stage==Governance.Stage.VOTING && !c.votes.containsKey(actor))
                             action(label("vote_for",name(candidate)),"vote "+c.ballot+" "+candidate);
-                        else info(Component.literal(name(candidate)));
+                        else info(person(candidate));
                     }
                     if (c.proposal != null) {
                         var p=c.proposal;
@@ -120,7 +202,7 @@ final class GovernanceViews {
                         if (p.voters().contains(actor) && !p.votes().containsKey(actor)) {
                             action(label("approve"),"approve "+p.id()); action(label("reject"),"reject "+p.id());
                         }
-                    } else if(head && c.stage==Governance.Stage.SCHEDULED) input("propose","propose ");
+                    } else if(head && c.stage==Governance.Stage.SCHEDULED) action(label("propose"),"choose motions");
                     if(c.lastResult!=null) action(label("results"),"results");
                 } else if(c.form==Governance.Form.COUNCIL) {
                     info(label("quorum",c.seats.size()/2+1,c.seats.size()));
@@ -131,7 +213,7 @@ final class GovernanceViews {
                         if(p.voters().contains(actor)&&!p.votes().containsKey(actor)) {
                             action(label("approve"),"approve "+p.id()); action(label("reject"),"reject "+p.id());
                         }
-                    } else if(c.seats.contains(actor)) input("propose","propose ");
+                    } else if(c.seats.contains(actor)) action(label("propose"),"choose motions");
                     for(UUID member:c.seats) info(label("seat_holder",name(member)));
                 } else info(label("monarchy_rules"));
             }

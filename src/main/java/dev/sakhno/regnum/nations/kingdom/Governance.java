@@ -191,18 +191,25 @@ final class Governance {
             case ELECT_CHAIR -> c.seats.contains(target) && !data.byId(state).rulerId().equals(target);
         };
     }
+    boolean mayPropose(UUID state,UUID actor,Motion action,UUID target,long now) {
+        Charter c=states.get(state);
+        if (!data.available()||c==null||c.proposal!=null||!member(state,actor)||!validMotion(state,c,action,target)) return false;
+        return switch (c.form) {
+            case MONARCHY -> false;
+            case COUNCIL -> c.seats.contains(actor)&&c.seats.size()>=2;
+            case REPUBLIC -> data.byId(state).rulerId().equals(actor)&&c.stage==Stage.SCHEDULED&&now<c.deadline
+                    &&(action==Motion.RESTORE_MONARCHY||action==Motion.FOUND_COUNCIL);
+        };
+    }
     UUID propose(UUID state, UUID actor, Motion action, UUID target, long now) {
         Charter c = states.get(state);
-        check(c != null && c.proposal == null && member(state,actor) && validMotion(state,c,action,target));
+        check(mayPropose(state,actor,action,target,now));
         Set<UUID> voters;
         long until = now + WINDOW;
         if (c.form == Form.REPUBLIC) {
-            head(state,actor);
-            check((action == Motion.RESTORE_MONARCHY || action == Motion.FOUND_COUNCIL) && c.stage == Stage.SCHEDULED && now < c.deadline);
             voters = new TreeSet<>(data.kingdomMembers(state));
             until = Math.min(until,c.deadline);
         } else {
-            check(c.form == Form.COUNCIL && c.seats.contains(actor) && c.seats.size() >= 2);
             voters = new TreeSet<>(c.seats);
         }
         c.proposal = new Proposal(UUID.randomUUID(), actor, action, target, voters, until, new TreeMap<>());

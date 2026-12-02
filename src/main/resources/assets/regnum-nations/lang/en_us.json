@@ -1035,5 +1035,18 @@
   "warfare.regnum-nations.control_contested": "Contested",
   "warfare.regnum-nations.control_attacker": "Attackers control the objective",
   "warfare.regnum-nations.control_defender": "Defenders control the objective",
-  "warfare.regnum-nations.control_empty": "Objective unoccupied"
+  "warfare.regnum-nations.control_empty": "Objective unoccupied",
+  "ui.regnum-nations.government": "Government",
+  "ui.regnum-nations.municipal_government": "City administration",
+  "governance.regnum-nations.unknown_player": "Unknown resident",
+  "governance.regnum-nations.choice.council": "Choose a councillor",
+  "governance.regnum-nations.choice.mayor": "Choose a successor",
+  "governance.regnum-nations.choice.motions": "Choose a motion",
+  "governance.regnum-nations.choice.city_posts": "Choose a city office",
+  "governance.regnum-nations.choice.state_posts": "Choose a state office",
+  "governance.regnum-nations.remove_appointment": "Revoke an appointment",
+  "governance.regnum-nations.empty_choices": "No eligible choices are available.",
+  "governance.regnum-nations.office_name": "Office name (lowercase letters, numbers, underscore)",
+  "governance.regnum-nations.election_phase": "%s · phase changes on world day %s",
+  "governance.regnum-nations.back": "Back"
 }

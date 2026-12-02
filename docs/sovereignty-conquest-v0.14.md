@@ -2,6 +2,10 @@
 
 Open Nations from the survival inventory or with `/regnum menu`. The overview links to city and state records, territory management, diplomacy, wars, Economy and the atlas. The M key opens the atlas directly. Find the City and State Obelisk recipes in the crafting book after obtaining amethyst. The military layer stripes scheduled and occupied cities while preserving the underlying sovereignty colors. A marker's status is sent only to members of its war, within the existing map snapshot. The map can open a selected city or military objective. Ordinary claims continue to use the existing town permissions and chunk checks.
 
+## Government
+
+The overview opens the government or municipal administration for your current polity. A monarchy shows its ruler and constitutional actions. A republic shows the election phase and next phase day. A council shows the voting quorum and links to its current motion and seats. Council formation, succession, motions and office appointments show only named, eligible residents. Office creation uses a name and the permissions allowed for that scope. Button actions use the existing server command checks and confirmation tokens.
+
 ## War and siege
 
 In Diplomacy search or filter for a state or independent city, choose Declare War, then select a city and a goal. Conquest opens a city objective. Recovery uses an active political demand against that city. Liberation can end with the city's independence. Subjugation names an independent city as the target and permits its mayor to negotiate. After declaration, open Objectives and schedule the siege. Existing war commands remain available. The defender can mark the defense of one of its cities in Wars → Eligible Cities.
@@ -46,7 +50,7 @@ Registry schema 12 extends interstate contracts to independent city polities. Ol
 | --- | --- |
 | City and state founding | Eligible obelisk interactions already carry server-owned identity. The new overview links to city and state screens. Founding still starts at the obelisk. |
 | Citizenship and appointments | Existing city rosters, invitations and separate city and state permissions are reused. Contextual layouts outside the overview have their existing behavior. |
-| Monarchy, republic, council and elections | Existing server charters and governance UI are reused. Dedicated layout and full keyboard/scale review remain pending. |
+| Monarchy, republic, council and elections | Existing server charters are reused. Government composition follows the active form and adds named choices for successors, motion targets and appointments. Full multiplayer election and scale review remain pending. |
 | Diplomacy, alliances and claims | Existing bilateral treaty and claim rules govern war eligibility. Recovery checks a real claim. The directory includes search and filters for states and independent cities. |
 | Warfare and siege | Historical pending results were a dead end. Format 2 records live occupation, cession and independence. Treaties can waive one claim or cede one city and return every other occupation. |
 | Territory and protection | Claims retain city UUIDs. War grants objective presence and leaves block, container and Economy access checks in place. Mojang PvP and the Economy death-penalty setting still apply. |

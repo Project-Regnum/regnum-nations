@@ -96,7 +96,17 @@ public final class KingdomManagementScreen extends RoyalScreen {
             if (i==3||i==4) button.active=state!=null&&(state.ownKingdom()!=null||state.ownSettlement()!=null);
             if (i==5) button.active=economyTarget()!=null&&dev.sakhno.regnum.nations.api.client.v1.EconomyUi.available(economyTarget().scope());
         }
-        addRenderableWidget(new RoyalButton(x,navigationY+2*(CONTROL+GAP),w,text("open_map"),b -> navigate(3)));
+        int shortcutY=navigationY+2*(CONTROL+GAP);
+        boolean ownState=state!=null&&state.overview()!=null&&state.overview().id().equals(state.ownKingdom());
+        boolean ownCity=state!=null&&state.city()!=null&&state.city().id().equals(state.ownSettlement());
+        int mapWidth=ownState||ownCity?(w-GAP)/2:w;
+        addRenderableWidget(new RoyalButton(x,shortcutY,mapWidth,text("open_map"),b -> navigate(3)));
+        if (ownState||ownCity) {
+            UUID scope=ownState?state.overview().id():state.city().id();
+            String view=ownState?"overview":"municipal";
+            addRenderableWidget(new RoyalButton(x+mapWidth+GAP,shortcutY,w-mapWidth-GAP,text(ownState?"government":"municipal_government"),
+                    b -> minecraft.getConnection().sendCommand("regnum government "+scope+" "+view)));
+        }
         refresh=addRenderableWidget(new RoyalButton(x,overviewBounds.footerY(),(w-GAP)/2,text("refresh"),b -> request()));
         addRenderableWidget(new RoyalButton(x+(w+GAP)/2,overviewBounds.footerY(),(w-GAP)/2,text("close"),b -> onClose()));
     }

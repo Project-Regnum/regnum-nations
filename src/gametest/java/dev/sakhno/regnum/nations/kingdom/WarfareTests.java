@@ -123,6 +123,41 @@ public final class WarfareTests implements FabricGameTest {
         h.succeed();
     }
 
+    @GameTest(template=EMPTY_STRUCTURE,batch="warfare")
+    public void invalidCityBlocksTheEntireMultiCityTreaty(GameTestHelper h) throws Exception {
+        try (var fixture=new CitizenshipTests.Fixture(h,false)) {
+            var attackerPlayer=fixture.player(); var defenderPlayer=fixture.player();
+            var attacker=state(fixture,attackerPlayer); var defender=state(fixture,defenderPlayer);
+            var first=fixture.city(fixture.player()); var secondOwner=fixture.player(); var second=fixture.city(secondOwner);
+            fixture.data.affiliate(first,defender.id()); fixture.data.affiliate(second,defender.id());
+            var service=fixture.kingdoms.warfare();
+            fixture.kingdoms.diplomacy().act(attackerPlayer,interstate(InterstatePayloads.Action.DECLARE_WAR,attacker.id(),defender.id(),null,null));
+            var pair=new DiplomacyData.Pair(attacker.id(),defender.id());
+            var war=fixture.data.diplomacy.get(pair).war();
+            fixture.data.warfare.recordOutcome(victory(attacker,defender,first,war.id()));
+            fixture.data.warfare.recordOutcome(victory(attacker,defender,second,war.id()));
+            var preview=service.handle(attackerPlayer,new Request(2,Action.VIEW,Tab.PEACE,0,null,null,null,null,null)).entries().getFirst();
+            h.assertTrue(preview.cessions().cities().size()==2,"Both eligible occupations appear in the preview");
+            var offer=new Request(3,Action.OFFER_BATCH_CESSION,Tab.PEACE,0,attacker.id(),null,war.id(),preview.cessions().revision(),preview.revision());
+            h.assertTrue(service.handle(attackerPlayer,offer).success(),"Both occupations can be offered in one treaty");
+            var reloaded=KingdomSavedData.load(fixture.saved(),h.getLevel().registryAccess());
+            var afterReload=new KingdomService(h.getLevel().getServer(),reloaded).warfare();
+            var persisted=reloaded.diplomacy.get(pair);
+            reloaded.transferRuler(defender.id(),secondOwner.getUUID());
+            var accept=new Request(4,Action.ACCEPT_PEACE,Tab.PEACE,0,defender.id(),null,war.id(),persisted.invitation().id(),persisted.revision());
+            h.assertTrue(!afterReload.handle(secondOwner,accept).success(),"A city that now holds the ruler cannot be transferred");
+            h.assertTrue(reloaded.settlement(first.id()).sovereign().equals(defender.id())
+                    &&reloaded.settlement(second.id()).sovereign().equals(defender.id())&&reloaded.warfare.occupations().size()==2,
+                    "Neither city moves when any condition fails");
+            reloaded.transferRuler(defender.id(),defenderPlayer.getUUID());
+            h.assertTrue(afterReload.handle(defenderPlayer,accept).success(),"Both transfers succeed once eligibility is restored");
+            h.assertTrue(reloaded.settlement(first.id()).sovereign().equals(attacker.id())
+                    &&reloaded.settlement(second.id()).sovereign().equals(attacker.id())&&reloaded.warfare.occupations().isEmpty(),
+                    "Both cities, war and occupation commit together");
+        }
+        h.succeed();
+    }
+
     private static Kingdom state(CitizenshipTests.Fixture fixture,net.minecraft.server.level.ServerPlayer ruler) throws Exception {
         var state=fixture.kingdom(ruler);
         fixture.data.add(state);

@@ -101,7 +101,7 @@ public final class WarfareScreen extends RoyalScreen {
     private List<Action> actions(Entry e) {
         if (state==null) return List.of();
         if (tab==Tab.PEACE||tab==Tab.WARS) {
-            if (e.offer()==null) return List.of(Action.OFFER_WHITE_PEACE);
+            if (e.offer()==null) return e.cessions()==null?List.of(Action.OFFER_WHITE_PEACE):List.of(Action.OFFER_WHITE_PEACE,Action.OFFER_BATCH_CESSION);
             return e.offer().sender().equals(state.kingdom())?List.of(Action.CANCEL_PEACE):List.of(Action.ACCEPT_PEACE,Action.REJECT_PEACE);
         }
         if (tab==Tab.CLAIMS) return List.of(Action.OFFER_WAIVER);
@@ -133,7 +133,7 @@ public final class WarfareScreen extends RoyalScreen {
         if (state==null) return false;
         return switch (action) {
             case DECLARE_CONQUEST, DECLARE_RECOVERY, DECLARE_LIBERATION -> state.permissions().contains(KingdomPermission.DECLARE_WAR);
-            case OFFER_CESSION, OFFER_INDEPENDENCE, OFFER_WHITE_PEACE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, CAPITULATE, OFFER_WAIVER -> state.permissions().contains(KingdomPermission.NEGOTIATE_PEACE);
+            case OFFER_CESSION, OFFER_INDEPENDENCE, OFFER_WHITE_PEACE, ACCEPT_PEACE, REJECT_PEACE, CANCEL_PEACE, CAPITULATE, OFFER_WAIVER, OFFER_BATCH_CESSION -> state.permissions().contains(KingdomPermission.NEGOTIATE_PEACE);
             case DECLARE_SIEGE, WITHDRAW -> state.permissions().contains(KingdomPermission.DECLARE_SIEGE);
             case PEACE_OBJECTIVE -> state.permissions().contains(KingdomPermission.MANAGE_WAR_OBJECTIVES)&&state.permissions().contains(KingdomPermission.NEGOTIATE_PEACE);
             default -> state.permissions().contains(KingdomPermission.MANAGE_WAR_OBJECTIVES);
@@ -141,10 +141,16 @@ public final class WarfareScreen extends RoyalScreen {
     }
     private Component peaceDetails(Entry entry) {
         PeaceOffer offer=entry.offer();
-        return message("term."+key(offer.outcome()),entry.cityName(),offer.sovereign()).copy()
-                .append("\n").append(message("truce_seconds",offer.truceSeconds()))
+        var terms=offer.outcome()==PeaceOutcome.BATCH_CESSION?batchDetails(offer.cities())
+                :message("term."+key(offer.outcome()),entry.cityName(),offer.sovereign());
+        return terms.copy().append("\n").append(message("truce_seconds",offer.truceSeconds()))
                 .append("\n").append(message("offer_expires",date(offer.expiresAt())))
                 .append("\n").append(message("both_approve"));
+    }
+    private static Component batchDetails(List<CityTransfer> transfers) {
+        var result=message("term.batch_cession").copy();
+        for (var transfer:transfers) result.append("\n").append(message("term.batch_city",transfer.city(),transfer.sovereign()));
+        return result;
     }
     private static Component label(Action action,Entry target) {
         return message(action==Action.DECLARE_CONQUEST&&target.objective()==Objective.SUBJUGATE_CITY
@@ -156,6 +162,7 @@ public final class WarfareScreen extends RoyalScreen {
             case OFFER_CESSION, CAPITULATE -> message("term.cession",target.cityName(),target.attackerName());
             case OFFER_INDEPENDENCE -> message("term.independence",target.cityName());
             case OFFER_WHITE_PEACE -> message("term.white_peace");
+            case OFFER_BATCH_CESSION -> batchDetails(target.cessions().cities());
             case OFFER_WAIVER -> message("term.claim_waiver",target.cityName(),target.participants());
             case ACCEPT_PEACE -> peaceDetails(target);
             case REJECT_PEACE, CANCEL_PEACE -> message("decline_offer");
@@ -179,7 +186,7 @@ public final class WarfareScreen extends RoyalScreen {
         if (action!=Action.VIEW) mutationSent();
         sequence=nextSequence(); sent=System.currentTimeMillis(); failed=false;
         ClientPlayNetworking.send(new Request(sequence,action,tab,page,state==null?null:state.kingdom(),target==null?focusedCity:target.city(),
-                target==null?null:target.war(),target==null?null:target.id(),target==null?null:target.revision()));
+                target==null?null:target.war(),target==null?null:action==Action.OFFER_BATCH_CESSION?target.cessions().revision():target.id(),target==null?null:target.revision()));
         availability.forEach(Runnable::run);
     }
     public void accept(Snapshot reply) {

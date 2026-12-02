@@ -26,7 +26,21 @@ public final class WarfareData {
         }
     }
     enum SettlementTerm { CEDE_CITY, INDEPENDENCE, WAIVE_CLAIM }
-    record PeaceTerms(UUID objective,SettlementTerm term,int truceSeconds) { }
+    record PeaceTerms(UUID objective,SettlementTerm term,int truceSeconds,List<UUID> additional) {
+        PeaceTerms(UUID objective,SettlementTerm term,int truceSeconds) { this(objective,term,truceSeconds,List.of()); }
+        PeaceTerms {
+            additional=List.copyOf(additional);
+            if (additional.size()>=WarfareConfig.MAX_ACTIVE||(!additional.isEmpty()&&term!=SettlementTerm.CEDE_CITY)
+                    ||additional.contains(objective)||new HashSet<>(additional).size()!=additional.size())
+                throw new IllegalArgumentException("Invalid additional peace objectives");
+        }
+        List<UUID> objectives() {
+            var result=new ArrayList<UUID>();
+            result.add(objective);
+            result.addAll(additional);
+            return result;
+        }
+    }
 
     private final Map<UUID,ObjectiveRecord> occupations=new HashMap<>();
     private final Map<UUID,ObjectiveRecord> latest=new HashMap<>();
@@ -104,7 +118,15 @@ public final class WarfareData {
         ListTag offers=new ListTag();
         terms.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
             CompoundTag entry=new CompoundTag(); entry.putUUID("Proposal",e.getKey()); entry.putUUID("Objective",e.getValue().objective());
-            entry.putString("Term",e.getValue().term().name()); entry.putInt("TruceSeconds",e.getValue().truceSeconds()); offers.add(entry);
+            entry.putString("Term",e.getValue().term().name()); entry.putInt("TruceSeconds",e.getValue().truceSeconds());
+            if (!e.getValue().additional().isEmpty()) {
+                var extras=new ListTag();
+                for (UUID id:e.getValue().additional()) {
+                    var extra=new CompoundTag(); extra.putUUID("Id",id); extras.add(extra);
+                }
+                entry.put("AdditionalObjectives",extras);
+            }
+            offers.add(entry);
         });
         tag.put("PeaceTerms",offers);
         ListTag ceasefires=new ListTag();
@@ -167,8 +189,15 @@ public final class WarfareData {
                     var entry=(CompoundTag)item; UUID objective=entry.getUUID("Objective");
                     int truce=entry.getInt("TruceSeconds");
                     var term=SettlementTerm.valueOf(entry.getString("Term"));
+                    List<UUID> extras=new ArrayList<>();
+                    if (entry.contains("AdditionalObjectives")) for (Tag extra:readList(entry,"AdditionalObjectives")) {
+                        UUID id=((CompoundTag)extra).getUUID("Id");
+                        if (!records.containsKey(id)||extras.size()+1>=WarfareConfig.MAX_ACTIVE)
+                            throw new IllegalArgumentException("Invalid additional peace objective");
+                        extras.add(id);
+                    }
                     if (!entry.contains("TruceSeconds",Tag.TAG_INT)||truce<0||truce>2592000||term!=SettlementTerm.WAIVE_CLAIM&&!records.containsKey(objective)
-                            ||terms.putIfAbsent(entry.getUUID("Proposal"),new PeaceTerms(objective,term,truce))!=null)
+                            ||terms.putIfAbsent(entry.getUUID("Proposal"),new PeaceTerms(objective,term,truce,extras))!=null)
                         throw new IllegalArgumentException("Invalid peace terms");
                 }
                 for (Tag item:readList(tag,"Truces")) {

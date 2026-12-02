@@ -139,12 +139,12 @@ public final class DiplomacyService {
                                 var terms=data.warfare.terms(invitation.id());
                                 if (terms!=null) {
                                     if (!reviewed) throw new Failure("review_warfare");
-                                    var city=kingdoms.warfare().validatePeaceTerms(pair,war,invitation.sender(),terms);
+                                    var transfers=kingdoms.warfare().validatePeaceTerms(pair,war,invitation.sender(),terms);
                                     if (terms.term()==WarfareData.SettlementTerm.WAIVE_CLAIM) data.politicalClaims.waive(terms.objective());
                                     else {
-                                        var occupation=data.warfare.occupation(city.id());
-                                        UUID recipient=terms.term()==WarfareData.SettlementTerm.CEDE_CITY?occupation.attacker():null;
-                                        publishTransfer=data.applyPeaceTransfer(city,recipient);
+                                        List<Runnable> notifications=new ArrayList<>();
+                                        for (var transfer:transfers) notifications.add(data.applyPeaceTransfer(transfer.city(),transfer.recipient()));
+                                        publishTransfer=() -> notifications.forEach(Runnable::run);
                                     }
                                 }
                                 int truce=terms==null?WarfareConfig.truceSeconds:terms.truceSeconds();
@@ -185,7 +185,7 @@ public final class DiplomacyService {
             throw new Failure("permission");
         var entry=current(data,pair);
         if (entry==null||entry.war()==null||!entry.war().id().equals(warId)) throw new Failure("stale");
-        var city=kingdoms.warfare().validatePeaceTerms(pair,entry.war(),actor.id(),terms);
+        var city=kingdoms.warfare().validatePeaceTerms(pair,entry.war(),actor.id(),terms).getFirst().city();
         var occupation=data.warfare.occupation(city.id());
         if (!occupation.defender().equals(actor.id())) throw new Failure("permission");
         var publish=data.applyPeaceTransfer(city,occupation.attacker());

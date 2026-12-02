@@ -142,6 +142,9 @@ public final class IntegrationLayoutChecks implements ClientModInitializer {
     private void checkExtras(Minecraft mc,int[] size) throws Exception {
         var parent=parent(true);
         var territory=new TerritoryScreen(parent); set(territory,"initial",false); check(mc,territory,size,false);
+        var noCity=new KingdomManagementPayloads.State(0,KingdomManagementPayloads.OPEN_CITY_MENU,
+                null,null,null,null,"",false,null,null);
+        check(mc,new KingdomManagementScreen(noCity),size,false);
         var diplomacy=new DiplomacyScreen(parent);
         set(diplomacy,"initial",false); set(diplomacy,"detail",true); set(diplomacy,"selected",TARGET);
         var rival=new InterstatePayloads.Entry(TARGET,"Rival ".repeat(9),DiplomacyData.Relation.NEUTRAL,null,null,false,0,false,false,null,0,0,0,null);

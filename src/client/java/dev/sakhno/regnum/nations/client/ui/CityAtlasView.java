@@ -67,7 +67,7 @@ final class CityAtlasView {
             widgets.add(new RoyalButton(bounds.left(),bounds.disclosureY(),Math.min(bodyWidth,font.width(text("open_map"))+PAD*2),
                     text("open_map"),b -> navigate.accept(3),ButtonStyle.PRIMARY));
         } else if (city==null) {
-            widgets.add(paragraph(font,bounds.left(),bodyY,bodyWidth-GAP,Math.max(CONTROL,bounds.footerY()-GAP-bodyY),empty));
+            widgets.add(paragraph(font,bounds.left(),bodyY,bodyWidth-GAP,Math.max(0,bounds.contentBottom()-bodyY),empty));
         } else {
             toggleButton=new RoyalButton(bounds.left(),bounds.disclosureY(),Math.min(actionWidth,font.width(text(expanded?"atlas_record_close":"atlas_record_open"))+PAD*2),
                     text(expanded?"atlas_record_close":"atlas_record_open"),b -> toggle.run());

@@ -100,7 +100,8 @@ public final class KingdomManagementScreen extends RoyalScreen {
         boolean ownState=state!=null&&state.overview()!=null&&state.overview().id().equals(state.ownKingdom());
         boolean ownCity=state!=null&&state.city()!=null&&state.city().id().equals(state.ownSettlement());
         int mapWidth=ownState||ownCity?(w-GAP)/2:w;
-        addRenderableWidget(new RoyalButton(x,shortcutY,mapWidth,text("open_map"),b -> navigate(3)));
+        var map=addRenderableWidget(new RoyalButton(x,shortcutY,mapWidth,text(mapWidth==w?"open_map":"map_section"),b -> navigate(3)));
+        if (mapWidth!=w) map.setTooltip(net.minecraft.client.gui.components.Tooltip.create(text("open_map")));
         if (ownState||ownCity) {
             UUID scope=ownState?state.overview().id():state.city().id();
             String view=ownState?"overview":"municipal";

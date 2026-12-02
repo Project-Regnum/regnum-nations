@@ -187,7 +187,7 @@ final class GovernanceViews {
             }
             case "ballot" -> {
                 if(c.form==Governance.Form.REPUBLIC) {
-                    info(label("stage",term(c.stage),Math.max(0,c.deadline-s.now())));
+                    info(label("election_phase",term(c.stage),Math.ceilDiv(c.deadline,24000)));
                     boolean eligible=c.electorate.contains(actor)&&!c.departed.contains(actor);
                     if(eligible && c.stage==Governance.Stage.NOMINATIONS && !c.candidates.contains(actor))
                         action(label("nominate"),"nominate "+c.ballot);
@@ -209,7 +209,8 @@ final class GovernanceViews {
                     var p=c.proposal;
                     if(p!=null) {
                         info(label("entry",term(p.action()),name(p.target())));
-                        info(label("remaining",Math.max(0,p.until()-s.now())));
+                        long approvals=p.votes().values().stream().filter(value -> value==1).count();
+                    info(label("motion_progress",approvals,p.votes().size()-approvals,Math.ceilDiv(p.until(),24000)));
                         if(p.voters().contains(actor)&&!p.votes().containsKey(actor)) {
                             action(label("approve"),"approve "+p.id()); action(label("reject"),"reject "+p.id());
                         }

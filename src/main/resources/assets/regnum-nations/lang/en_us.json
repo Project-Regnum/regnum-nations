@@ -1051,5 +1051,6 @@
   "governance.regnum-nations.empty_choices": "No eligible choices are available.",
   "governance.regnum-nations.office_name": "Office name (lowercase letters, numbers, underscore)",
   "governance.regnum-nations.election_phase": "%s · phase changes on world day %s",
+  "governance.regnum-nations.motion_progress": "Votes for %s · Against %s · Closes on world day %s",
   "governance.regnum-nations.back": "Back"
 }

@@ -1051,5 +1051,6 @@
   "governance.regnum-nations.empty_choices": "Доступних варіантів поки немає.",
   "governance.regnum-nations.office_name": "Назва посади (малі латинські літери, цифри, підкреслення)",
   "governance.regnum-nations.election_phase": "%s · зміна фази на %s-й день світу",
+  "governance.regnum-nations.motion_progress": "За %s · Проти %s · Завершення на %s-й день світу",
   "governance.regnum-nations.back": "Назад"
 }

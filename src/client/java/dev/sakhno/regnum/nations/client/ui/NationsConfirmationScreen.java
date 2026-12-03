@@ -19,25 +19,33 @@ public final class NationsConfirmationScreen extends RoyalScreen {
         super(title); this.parent = parent; this.explanation = explanation.copy(); this.destructive = destructive;
         this.confirmed = java.util.Objects.requireNonNull(confirmed);
     }
+    static FolioBounds measure(net.minecraft.client.gui.Font font,int width,int height,Component body) {
+        int w=Math.min(width-2*MARGIN,380), pad=w<300?16:22;
+        int lines=font.split(body,w-pad*2-GAP).size();
+        int h=Math.clamp(79+lines*(font.lineHeight+2),104,Math.max(104,Math.min(height-2*MARGIN,234)));
+        return new FolioBounds((width-w)/2,(height-h)/2,w,h,pad);
+    }
+
     @Override protected void init() {
-        bounds = folioBounds(width, height, 480, 240);
-        addRenderableWidget(paragraph(font, bounds.left(), bounds.y() + HEADER + GAP, bounds.contentWidth() - GAP,
-                Math.max(CONTROL, bounds.footerY() - bounds.y() - HEADER - GAP * 2), explanation));
+        bounds = measure(font,width,height,explanation);
+        addRenderableWidget(paragraph(font, bounds.left(), bounds.y() + HEADER, bounds.contentWidth() - GAP,
+                Math.max(CONTROL, bounds.footerY() - bounds.y() - HEADER - GAP), explanation));
         int w = (bounds.contentWidth() - GAP) / 2;
         var confirm = addRenderableWidget(new RoyalButton(bounds.left(), bounds.footerY(), w,
                 Component.translatable("economy.regnum-nations.confirm"), b -> {
                     if (submitted) return;
                     submitted = true; b.active = false; minecraft.setScreen(parent); confirmed.run();
-                }, destructive ? ButtonStyle.DANGER : ButtonStyle.PRIMARY));
+                }, destructive ? ButtonStyle.DANGER : ButtonStyle.PRIMARY).royal());
         confirm.active = !submitted;
-        var cancel = addRenderableWidget(new RoyalButton(bounds.left() + w + GAP, bounds.footerY(), w, text("cancel"), b -> onClose()));
+        var cancel = addRenderableWidget(new RoyalButton(bounds.left() + w + GAP, bounds.footerY(), w, text("cancel"), b -> onClose()).royal());
         setInitialFocus(cancel);
     }
     @Override public void onClose() { minecraft.setScreen(parent); }
     @Override public Component getNarrationMessage() { return title.copy().append(". ").append(explanation); }
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, BACKGROUND);
-        frame(g, font, title, bounds.x(), bounds.y(), bounds.width(), bounds.height());
+        RoyalGraphics.folio(g,font,bounds,title,destructive?RoyalGraphics.Icon.ALERT:RoyalGraphics.Icon.TREATY,
+                RoyalGraphics.Scene.DIPLOMACY,bounds.contentWidth());
         super.render(g, mx, my, delta);
     }
 }

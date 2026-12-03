@@ -25,7 +25,7 @@ final class RoyalGraphics {
     enum Metal { FRAME, NORMAL, HOVER, PRESSED, SELECTED, DISABLED, DANGER, FOCUS }
 
     enum Scene {
-        TOWN("town"), COURT("court"), ATLAS("atlas");
+        TOWN("town"), COURT("court"), ATLAS("atlas"), REGISTRY("registry"), DIPLOMACY("diplomacy"), WAR("war");
 
         final ResourceLocation image;
         Scene(String name) { image = texture(name); }
@@ -87,6 +87,43 @@ final class RoyalGraphics {
         scene(g, scene, x + 4, y + 4, w - 8, 36);
         g.fillGradient(x + 4, y + 4, x + w - 4, y + 40, 0x74151a21, 0xf4152125);
         rim(g, x, y, w, h, Metal.FRAME);
+    }
+
+    static int control(GuiGraphics g, int x, int y, int w, int h, boolean active, boolean hovered,
+                       boolean pressed, boolean focused, boolean selected, RoyalAction.Style style, Scene illustration) {
+        Metal metal = !active ? Metal.DISABLED : pressed ? Metal.PRESSED : focused ? Metal.FOCUS
+                : hovered ? Metal.HOVER : selected ? Metal.SELECTED : style == RoyalAction.Style.DANGER ? Metal.DANGER
+                : style == RoyalAction.Style.PRIMARY ? Metal.FRAME : Metal.NORMAL;
+        int base = !active ? 0xff252b2d : pressed ? 0xff3e302a : hovered ? 0xff364747 : selected ? 0xff2a4440
+                : style == RoyalAction.Style.DANGER ? 0xff412b32 : style == RoyalAction.Style.PRIMARY ? 0xff413629 : 0xff243238;
+        if (style == RoyalAction.Style.ROW) {
+            g.fill(x, y, x + w, y + h - 1, base);
+            g.fill(x, y + h - 1, x + w, y + h, RULE);
+            if (selected || focused || hovered) g.fill(x, y, x + 2, y + h - 1, selected ? GREEN : GOLD);
+            if (focused) g.fill(x + w - 1, y, x + w, y + h - 1, GOLD);
+        } else {
+            g.fillGradient(x + 2, y + 2, x + w - 2, y + h - 2, base, 0xff192226);
+            if (illustration != null && h >= 32) {
+                scene(g, illustration, x + 4, y + 4, w - 8, h - 8);
+                g.fillGradient(x + 4, y + 4, x + w - 4, y + h - 4,
+                        !active ? 0xb0192226 : hovered ? 0x23192226 : 0x54192226, 0xf3172024);
+            }
+            rim(g, x, y, w, h, metal);
+        }
+        return !active ? MUTED : style == RoyalAction.Style.DANGER ? RED : INK;
+    }
+
+    static void folio(GuiGraphics g, Font font, KingdomUi.FolioBounds bounds, Component title, Icon symbol, Scene scene, int titleWidth) {
+        surface(g, bounds.x(), bounds.y(), bounds.width(), bounds.height(), scene);
+        icon(g, symbol, bounds.left() - 2, bounds.y() + 10, 19);
+        heading(g, font, title, bounds.left() + 22, bounds.y() + 10, titleWidth - 22, 1.2f);
+    }
+
+    static void statCard(GuiGraphics g, Font font, Icon icon, Component label, Component value, int x, int y, int w, int h) {
+        panel(g, x, y, w, h);
+        icon(g, icon, x + 8, y + 7, 16);
+        line(g, font, label, x + 28, y + 11, w - 36, GOLD);
+        heading(g, font, value, x + 10, y + 25, w - 19, 1.2f);
     }
 
     static void panel(GuiGraphics g, int x, int y, int w, int h) {

@@ -1111,5 +1111,12 @@
   "royal_ui.regnum-nations.confirmation": "Review Decision",
   "royal_ui.regnum-nations.activity_short": "Affairs",
   "royal_ui.regnum-nations.elections": "Election",
-  "royal_ui.regnum-nations.invite_tab": "Invite"
+  "royal_ui.regnum-nations.invite_tab": "Invite",
+  "royal_ui.regnum-nations.seat": "Capital · %s",
+  "royal_ui.regnum-nations.realm_members": "Cities · citizens",
+  "royal_ui.regnum-nations.realm_counts": "%s · %s",
+  "royal_ui.regnum-nations.relation": "Diplomatic status",
+  "royal_ui.regnum-nations.record_detail": "Record",
+  "royal_ui.regnum-nations.treaty_review": "Review treaty",
+  "royal_ui.regnum-nations.next_records": "Next records"
 }

@@ -18,14 +18,13 @@ final class KingdomAtlasView {
     private static final int COMPACT_HEADER=110,WIDE_HEADER=158;
     private final Font font;
     private final Overview kingdom;
-    private final int x,y,width,height,headerBottom,textX,textWidth,bannerX,bannerY,bannerScale,color,bodyY,bodyWidth,column;
+    private final int x,y,width,height,headerBottom,textX,textWidth,bannerX,bannerY,bannerScale,color,bodyY,bodyWidth;
     private final boolean expanded;
     private final FolioBounds bounds;
     private final int pad,feedbackX,feedbackWidth;
-    private final int eyebrowY,nameY,rulerY,countScale;
-    private final AtlasGraphics.Heraldry heraldry;
+    private final int eyebrowY,nameY,rulerY;
     private final Component name,ruler,capital,access,sealHint,status,recordLabel,claimsHint,empty;
-    private final String displayName,displayRuler,displayCapital,displayAccess,displayCount,displayAnchor,dominionLabel,anchorLabel,realmLabel,colorLabel,claimedLabel;
+    private final String displayName,displayRuler,displayCount,displayAnchor,realmLabel;
     private final List<AbstractWidget> widgets=new ArrayList<>();
     final Button refresh;
     final Button initialFocus;
@@ -43,9 +42,8 @@ final class KingdomAtlasView {
         headerBottom=y+(wide?WIDE_HEADER:COMPACT_HEADER);
         textX=x+pad+(wide?94:50); textWidth=bounds.right()-textX;
         eyebrowY=y+(wide?50:42); nameY=eyebrowY+14; rulerY=eyebrowY+(wide?42:36);
-        bodyY=headerBottom+(wide?PAD:GAP); bodyWidth=bounds.contentWidth(); column=bodyWidth/2;
+        bodyY=headerBottom+(wide?PAD:GAP); bodyWidth=bounds.contentWidth();
         color=kingdom==null?AtlasGraphics.ETCH:PoliticalColors.rgb(kingdom.color());
-        heraldry=kingdom==null?null:AtlasGraphics.Heraldry.of(kingdom.id());
         name=kingdom==null?text("atlas_no_realm"):Component.literal(kingdom.name());
         ruler=kingdom==null||kingdom.founder().isEmpty()?Component.empty():text("atlas_ruled_by",kingdom.founder());
         capital=kingdom==null?Component.empty():text("atlas_capital_in",dimension(kingdom.dimension()));
@@ -57,19 +55,12 @@ final class KingdomAtlasView {
         recordLabel=text(expanded?"atlas_record_close":"atlas_record_open");
         displayName=ellipsize(font,name,textWidth/2);
         displayRuler=ellipsize(font,ruler,textWidth);
-        displayCapital=ellipsize(font,capital,textWidth);
-        displayAccess=ellipsize(font,access,textWidth);
         displayCount=kingdom==null?"":Long.toString(kingdom.claims());
-        countScale=font.width(displayCount)*2<=column-16?2:1;
         Component anchorStatus=kingdom==null?Component.empty():text(switch(kingdom.status()) {
             case "present" -> "atlas_anchor_present"; case "missing" -> "atlas_anchor_missing"; default -> "atlas_anchor_unresolved";
         });
-        displayAnchor=ellipsize(font,anchorStatus,column-24);
-        dominionLabel=ellipsize(font,text(wide?"atlas_dominion":"atlas_claimed_chunks"),column-20);
-        anchorLabel=ellipsize(font,text("atlas_anchor"),column-30);
+        displayAnchor=anchorStatus.getString();
         realmLabel=ellipsize(font,kingdom==null?text("atlas_volume"):!kingdom.manager()?access:text("atlas_sovereign"),textWidth);
-        claimedLabel=ellipsize(font,text("atlas_claimed_chunks"),column-16);
-        colorLabel=kingdom==null?"":ellipsize(font,text("color_"+kingdom.color()),column-24);
 
         var tabs=AtlasWidgets.tabs(font,bounds.left(),y+NAV_Y,bodyWidth,1,color,navigate,
                 kingdom!=null&&dev.sakhno.regnum.nations.api.client.v1.EconomyUi.available(dev.sakhno.regnum.nations.api.v1.EntityRef.Scope.KINGDOM));
@@ -115,35 +106,33 @@ final class KingdomAtlasView {
         if (kingdom==null) result.append(". ").append(empty);
         return result;
     }
-    void render(GuiGraphics g,Component feedback,boolean failed) {
+    void render(GuiGraphics g,Component feedback,boolean failed,OverviewDetails details) {
         g.fill(0,0,g.guiWidth(),g.guiHeight(),BACKGROUND);
         // Subtle offsets give the folio thickness without adding another large content panel.
         g.fill(x+7,y+height,x+width-4,y+height+2,AtlasGraphics.SHADOW);
-        AtlasGraphics.folio(g,x,y,width,height);
+        RoyalGraphics.surface(g,x,y,width,height,RoyalGraphics.Scene.COURT);
+        if (kingdom!=null) RoyalGraphics.panel(g,x+pad-5,y+39,width-pad*2+10,headerBottom-y-40);
         g.fill(bounds.left(),y+36,bounds.right(),y+37,AtlasGraphics.ETCH);
-        if (kingdom!=null) dev.sakhno.regnum.nations.client.heraldry.HeraldryTextures.draw(g,
-                dev.sakhno.regnum.nations.client.heraldry.HeraldryClient.arms(kingdom.id()),bannerX,bannerY,36*bannerScale,45*bannerScale);
+        if (kingdom!=null) RoyalGraphics.heraldry(g,kingdom.id(),color,RoyalGraphics.Icon.CROWN,bannerX,bannerY,43*bannerScale);
         g.drawString(font,realmLabel,textX,eyebrowY,AtlasGraphics.LIGHT,false);
         g.pose().pushPose(); g.pose().translate(textX,nameY,0); g.pose().scale(2,2,1);
         g.drawString(font,displayName,0,0,INK,false); g.pose().popPose();
         if (!displayRuler.isEmpty()) g.drawString(font,displayRuler,textX,rulerY,INK,false);
-        g.drawString(font,displayCapital,textX,rulerY+14,MUTED,false);
-        if (bannerScale==2) g.drawString(font,displayAccess,textX,rulerY+28,MUTED,false);
+        Component seat = details==null || details.capital().isEmpty() ? capital : RoyalGraphics.text("seat",details.capital());
+        RoyalGraphics.line(g,font,seat,textX,rulerY+14,textWidth,RoyalGraphics.MUTED);
+        if (bannerScale==2) RoyalGraphics.line(g,font,
+                details==null || details.form().isEmpty() ? access : Component.translatable("governance.regnum-nations."+details.form()),
+                textX,rulerY+28,textWidth,RoyalGraphics.GOLD);
         AtlasGraphics.divider(g,bounds.left(),headerBottom,bodyWidth);
         if (kingdom!=null&&record==null) {
-            int left=bounds.left(),right=left+column+GAP;
-            AtlasGraphics.mark(g,left,bodyY,false);
-            g.drawString(font,dominionLabel,left+18,bodyY+2,AtlasGraphics.LIGHT,false);
-            g.pose().pushPose(); g.pose().translate(left,bodyY+18,0); g.pose().scale(countScale,countScale,1);
-            g.drawString(font,displayCount,0,0,INK,false); g.pose().popPose();
-            if (bannerScale==2) g.drawString(font,claimedLabel,left,bodyY+40,MUTED,false);
-            g.fill(left+column-1,bodyY+2,left+column,bodyY+(bannerScale==2?49:39),AtlasGraphics.ETCH);
-            AtlasGraphics.mark(g,right,bodyY,true);
-            g.drawString(font,anchorLabel,right+18,bodyY+2,AtlasGraphics.LIGHT,false);
-            g.drawString(font,displayAnchor,right,bodyY+20,INK,false);
-            int colorY=bodyY+(bannerScale==2?36:32);
-            g.fill(right,colorY,right+7,colorY+7,color);
-            g.drawString(font,colorLabel,right+12,colorY,MUTED,false);
+            int columns = details==null ? 2 : 3;
+            int w=(bodyWidth-(columns-1)*GAP)/columns;
+            RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.LAND,text("atlas_claimed_chunks"),
+                    Component.literal(displayCount),bounds.left(),bodyY-3,w,46);
+            RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.CITY,text("atlas_anchor"),
+                    Component.literal(displayAnchor),bounds.left()+w+GAP,bodyY-3,w,46);
+            if (details!=null) RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.PEOPLE,RoyalGraphics.text("realm_members"),
+                    RoyalGraphics.text("realm_counts",details.cities(),details.citizens()),bounds.left()+2*(w+GAP),bodyY-3,w,46);
         }
         // Feedback is separate from primary information; full text remains in its hover and narration.
         if (!feedback.getString().isEmpty()) g.drawString(font,ellipsize(font,feedback,feedbackWidth),feedbackX,bounds.footerY()+(CONTROL-LINE)/2,failed?ERROR:MUTED,false);

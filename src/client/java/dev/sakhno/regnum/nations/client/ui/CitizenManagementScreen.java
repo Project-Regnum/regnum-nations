@@ -57,6 +57,21 @@ public final class CitizenManagementScreen extends RoyalScreen {
 
     @Override protected void init() {
         availability.clear();
+        if (confirmation != null) {
+            bounds=NationsConfirmationScreen.measure(font,width,height,confirmationText);
+            showTable=false;
+            search=null;
+            table=null;
+            int x=bounds.left(), y=bounds.y()+HEADER, w=bounds.contentWidth();
+            footer=bounds.footerY();
+            addRenderableWidget(paragraph(font,x,y,w-GAP,Math.max(10,footer-y-GAP),confirmationText));
+            int half=(w-GAP)/2;
+            var cancel=control(x,footer,half,20,text("cancel"),Icon.BACK,this::cancelConfirmation,() -> true,Style.SECONDARY);
+            control(x+half+GAP,footer,w-half-GAP,20,message("confirm"),Icon.CONFIRM,this::confirm,() -> ready()&&canMutate(),Style.DANGER);
+            availability.forEach(Runnable::run);
+            setInitialFocus(cancel);
+            return;
+        }
         bounds = folioBounds(width, height, 690, 420);
         int left = bounds.left(), right = bounds.right(), content = bounds.contentWidth();
         Entry chosen = selected();
@@ -92,8 +107,8 @@ public final class CitizenManagementScreen extends RoyalScreen {
             control(right - 85, searchY, 85, 20, message("search"), Icon.SEARCH, this::search, () -> !busy(), Style.SECONDARY);
             int tableWidth = wide ? panelX - left - 8 : content;
             int rowWidth = tableWidth - 5;
-            int last = rowWidth - 81;
-            int middle = Math.min(rowWidth * 2 / 5 + 8, last - 65);
+            int last = rowWidth - (wide ? 78 : 91);
+            int middle = Math.min(rowWidth * 2 / 5 + 10, last - 56);
             List<Component> headers = tab == Tab.MEMBERS
                     ? List.of(royal("name"), royal("role"), royal("presence"))
                     : List.of(royal("name"), royal("city"), royal("presence"));
@@ -104,7 +119,7 @@ public final class CitizenManagementScreen extends RoyalScreen {
                 offset = Math.clamp(offset, 0, Math.max(0, state.entries().size() - 1));
                 for (int i = offset; i < Math.min(state.entries().size(), offset + visible); i++) {
                     Entry entry = state.entries().get(i);
-                    var row = addRenderableWidget(table.row(i - offset, Icon.CITIZEN, cells(entry), () -> {
+                    var row = addRenderableWidget(table.row(i - offset, (g, x, y, size) -> CitizenFaces.draw(g, entry.player(), x, y, size), cells(entry), () -> {
                         focusedEntry = entry;
                         selected = entry.id();
                         rebuildWidgets();
@@ -120,13 +135,6 @@ public final class CitizenManagementScreen extends RoyalScreen {
             if (wide) actions(chosen);
         } else if (confirmation == null && chosen != null) {
             actions(chosen);
-        } else if (confirmation != null) {
-            int w = (content - GAP) / 2;
-            addRenderableWidget(paragraph(font, left + 11, panelY + 30, content - 22, panelBottom - panelY - 62, confirmationText));
-            var cancel = control(left, panelBottom - 22, w, 21, text("cancel"), Icon.BACK, this::cancelConfirmation, () -> true, Style.SECONDARY);
-            setInitialFocus(cancel);
-            control(right - w, panelBottom - 22, w, 21, message("confirm"), Icon.CONFIRM, this::confirm,
-                    () -> ready() && canMutate(), Style.DANGER);
         }
 
         if (confirmation == null) {
@@ -214,6 +222,10 @@ public final class CitizenManagementScreen extends RoyalScreen {
         ClientPlayNetworking.send(new Request(sequence,action,tab,query,page,state==null?null:state.city(),target,token));
         rebuildWidgets();
     }
+    public void acceptPortraits(dev.sakhno.regnum.nations.networking.CitizenPortraits reply) {
+        if (!invalidated && state != null && reply.sequence() == state.sequence()) CitizenFaces.accept(reply);
+    }
+
     public void accept(State reply) {
         if (sent==0||reply.sequence()!=sequence) return;
         invalidated=false; sent=0; received=System.currentTimeMillis(); confirmation=null; state=reply; tab=reply.tab(); page=reply.page();
@@ -274,16 +286,18 @@ public final class CitizenManagementScreen extends RoyalScreen {
 
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, BACKGROUND);
-        RoyalGraphics.surface(g, bounds.x(), bounds.y(), bounds.width(), bounds.height(), Scene.COURT);
+        if (confirmation!=null) {
+            RoyalGraphics.folio(g,font,bounds,royal("confirmation"),Icon.ALERT,Scene.DIPLOMACY,bounds.contentWidth());
+            super.render(g,mx,my,delta);
+            return;
+        }
+        RoyalGraphics.surface(g, bounds.x(), bounds.y(), bounds.width(), bounds.height(), Scene.REGISTRY);
         RoyalGraphics.icon(g, Icon.PEOPLE, bounds.left(), bounds.y() + 9, 22);
         RoyalGraphics.heading(g, font, title, bounds.left() + 29, bounds.y() + 8, bounds.contentWidth() - 32, 1.3f);
         RoyalGraphics.line(g, font, summary(), bounds.left() + 29, bounds.y() + 23, bounds.contentWidth() - 34, RoyalGraphics.GOLD);
         RoyalGraphics.divider(g, bounds.left(), footer - 3, bounds.contentWidth());
         if (showTable) renderTable(g);
-        if (confirmation != null) {
-            RoyalGraphics.panel(g, panelX, panelY, panelWidth, panelBottom - panelY - 25);
-            RoyalGraphics.ribbon(g, font, royal("confirmation"), panelX + 7, panelY + 5, panelWidth - 14);
-        } else if (wide || !showTable) renderDetail(g);
+        if (wide || !showTable) renderDetail(g);
         int feedbackY = showTable ? panelY - (wide ? 13 : 9) : footer - 13;
         int feedbackInset = busy() ? 27 : 0;
         if (!feedback.getString().isEmpty()) {
@@ -325,7 +339,7 @@ public final class CitizenManagementScreen extends RoyalScreen {
             RoyalGraphics.wrapped(g, font, text("select_entry"), x, panelY + 31, w, RoyalGraphics.MUTED);
             return;
         }
-        RoyalGraphics.icon(g, Icon.CITIZEN, x, panelY + 27, 24);
+        CitizenFaces.draw(g, entry.player(), x, panelY + 27, 24);
         RoyalGraphics.heading(g, font, name(entry), x + 29, panelY + 29, w - 29, 1.15f);
         var cells = cells(entry);
         RoyalGraphics.line(g, font, cells.get(1).text(), x + 29, panelY + 43, w - 29, RoyalGraphics.GOLD);

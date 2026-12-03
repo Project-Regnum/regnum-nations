@@ -191,6 +191,7 @@ public final class KingdomUi {
         protected static final int CONTENT_PAD=6,ICON_SIZE=11,ICON_GAP=4;
         private ButtonStyle style;
         private boolean selected;
+        private boolean royal;
         private long pressedUntil;
         public RoyalButton(int x,int y,int width,Component label,OnPress press) { this(x,y,width,label,press,ButtonStyle.NORMAL); }
         public RoyalButton(int x,int y,int width,Component label,OnPress press,ButtonStyle style) {
@@ -199,6 +200,7 @@ public final class KingdomUi {
             setTooltipDelay(java.time.Duration.ofMillis(500));
         }
         public void style(ButtonStyle value) { style=value; }
+        public RoyalButton royal() { royal=true; return this; }
         public void selected(boolean value) { selected=value; }
         protected boolean isSelected() { return selected; }
         @Override public void onPress() {
@@ -214,16 +216,26 @@ public final class KingdomUi {
             int accent=style==ButtonStyle.DANGER?BURGUNDY:AtlasGraphics.BRASS;
             int border=!active?AtlasGraphics.ETCH:pressed?GOLD:hovered?GOLD:chosen||style!=ButtonStyle.NORMAL?accent:AtlasGraphics.RULE;
             int x=getX(),y=getY(),r=getRight(),b=getBottom();
-            g.fill(x+1,y,r-1,b,border); g.fill(x,y+1,r,b-1,border);
-            g.fill(x+1,y+1,r-1,b-1,!active?DISABLED:pressed?AtlasGraphics.LEATHER:hovered?HOVER:chosen?AtlasGraphics.PAPER:RECESS);
-            g.fill(x+2,y+1,r-2,y+2,pressed?AtlasGraphics.SHADOW:hovered?GOLD:AtlasGraphics.ETCH);
-            g.fill(x+2,b-3,r-2,b-1,pressed?AtlasGraphics.ETCH:AtlasGraphics.LEATHER);
-            int color=!active?MUTED:style==ButtonStyle.DANGER?ERROR:chosen||hovered||pressed?AtlasGraphics.LIGHT:INK;
+            int color;
+            if (royal) {
+                color=RoyalGraphics.control(g,x,y,getWidth(),getHeight(),active,active&&isHovered(),pressed,isFocused(),chosen,
+                        switch (style) {
+                            case NORMAL -> RoyalAction.Style.SECONDARY;
+                            case PRIMARY -> RoyalAction.Style.PRIMARY;
+                            case DANGER -> RoyalAction.Style.DANGER;
+                        },null);
+            } else {
+                g.fill(x+1,y,r-1,b,border); g.fill(x,y+1,r,b-1,border);
+                g.fill(x+1,y+1,r-1,b-1,!active?DISABLED:pressed?AtlasGraphics.LEATHER:hovered?HOVER:chosen?AtlasGraphics.PAPER:RECESS);
+                g.fill(x+2,y+1,r-2,y+2,pressed?AtlasGraphics.SHADOW:hovered?GOLD:AtlasGraphics.ETCH);
+                g.fill(x+2,b-3,r-2,b-1,pressed?AtlasGraphics.ETCH:AtlasGraphics.LEATHER);
+                color=!active?MUTED:style==ButtonStyle.DANGER?ERROR:chosen||hovered||pressed?AtlasGraphics.LIGHT:INK;
+            }
             // Content stays inside the existing hitbox, even with compressed or localized labels.
             g.enableScissor(x+1,y+1,r-1,b-1);
             renderContent(g,color,pressed?1:0);
             g.disableScissor();
-            if (isFocused()) {
+            if (!royal && isFocused()) {
                 g.fill(x+3,y+3,x+5,y+4,INK); g.fill(r-5,y+3,r-3,y+4,INK);
             }
             renderIndicator(g,active?accent:AtlasGraphics.ETCH);

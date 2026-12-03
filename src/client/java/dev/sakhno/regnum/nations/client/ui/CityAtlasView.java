@@ -17,11 +17,11 @@ final class CityAtlasView {
     private final Font font;
     private final CityOverview city;
     private final boolean territories,expanded;
-    private final int x,y,width,height,pad,textX,textWidth,bodyY,column,color,nameScale,countScale;
+    private final int x,y,width,height,pad,textX,textWidth,bodyY,column,color,nameScale;
     private final FolioBounds bounds;
     private final int feedbackX,feedbackWidth;
     private final Component name,owner,affiliation,access,anchor,empty;
-    private final String displayName,displayOwner,displayAffiliation,eyebrow,claims,claimsLabel,anchorLabel,anchorValue,colorName;
+    private final String displayName,displayOwner,displayAffiliation,eyebrow,claims,anchorValue;
     private final List<AbstractWidget> widgets=new ArrayList<>();
     final Button refresh,initialFocus,disclosure;
     final Readout record;
@@ -46,13 +46,9 @@ final class CityAtlasView {
         displayAffiliation=ellipsize(font,territories?access:affiliation,textWidth);
         eyebrow=ellipsize(font,text(territories?"atlas_domain_register":"atlas_city_register"),textWidth);
         claims=city==null?"":Long.toString(city.claims());
-        countScale=font.width(claims)*2<=column-12?2:1;
-        claimsLabel=ellipsize(font,text("atlas_claimed_chunks"),column-24);
-        anchorLabel=ellipsize(font,text("atlas_city_seat"),column-28);
         anchorValue=city==null?"":ellipsize(font,text(switch(city.status()) {
             case "present" -> "atlas_anchor_present"; case "missing" -> "atlas_anchor_missing"; default -> "atlas_anchor_unresolved";
         }),column-12);
-        colorName=city==null?"":ellipsize(font,text("color_"+city.color()),column-24);
         var tabs=AtlasWidgets.tabs(font,x+pad,y+13,width-pad*2,territories?2:0,color,navigate,
                 city!=null&&dev.sakhno.regnum.nations.api.client.v1.EconomyUi.available(dev.sakhno.regnum.nations.api.v1.EntityRef.Scope.CITY));
         widgets.addAll(tabs); initialFocus=tabs.get(territories?Math.min(2,tabs.size()-1):0);
@@ -105,9 +101,10 @@ final class CityAtlasView {
     }
     void render(GuiGraphics g,Component feedback,boolean failed) {
         g.fill(0,0,g.guiWidth(),g.guiHeight(),BACKGROUND);
-        AtlasGraphics.folio(g,x,y,width,height);
+        RoyalGraphics.surface(g,x,y,width,height,RoyalGraphics.Scene.TOWN);
+        if (city!=null) RoyalGraphics.panel(g,x+pad-5,y+39,width-pad*2+10,65);
         g.fill(x+pad,y+36,x+width-pad,y+37,AtlasGraphics.ETCH);
-        AtlasGraphics.civicSeal(g,x+pad,y+48,color);
+        RoyalGraphics.heraldry(g,null,color,RoyalGraphics.Icon.CITY,x+pad,y+43,43);
         if (city!=null&&city.sovereign()!=null) dev.sakhno.regnum.nations.client.heraldry.HeraldryTextures.draw(g,
                 dev.sakhno.regnum.nations.client.heraldry.HeraldryClient.arms(city.sovereign()),x+pad+25,y+75,14,18);
         g.drawString(font,eyebrow,textX,y+42,AtlasGraphics.LIGHT,false);
@@ -117,17 +114,11 @@ final class CityAtlasView {
         g.drawString(font,displayAffiliation,textX,y+91,MUTED,false);
         AtlasGraphics.divider(g,x+pad,y+105,width-pad*2);
         if (!territories&&city!=null&&!expanded) {
-            int left=bounds.left(),right=left+column+GAP;
-            AtlasGraphics.mark(g,left,bodyY,false);
-            g.drawString(font,claimsLabel,left+17,bodyY+2,AtlasGraphics.LIGHT,false);
-            g.pose().pushPose(); g.pose().translate(left,bodyY+19,0); g.pose().scale(countScale,countScale,1);
-            g.drawString(font,claims,0,0,INK,false); g.pose().popPose();
-            g.fill(left+column-1,bodyY,left+column,bodyY+41,AtlasGraphics.ETCH);
-            AtlasGraphics.mark(g,right,bodyY,true);
-            g.drawString(font,anchorLabel,right+17,bodyY+2,AtlasGraphics.LIGHT,false);
-            g.drawString(font,anchorValue,right,bodyY+18,INK,false);
-            g.fill(right,bodyY+32,right+7,bodyY+39,color);
-            g.drawString(font,colorName,right+12,bodyY+32,MUTED,false);
+            int left=bounds.left(), cardWidth=column-GAP/2, right=bounds.right()-cardWidth;
+            RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.LAND,text("atlas_claimed_chunks"),
+                    Component.literal(claims),left,bodyY-2,cardWidth,47);
+            RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.CITY,text("atlas_city_seat"),
+                    Component.literal(anchorValue),right,bodyY-2,cardWidth,47);
         }
         if (!feedback.getString().isEmpty()) g.drawString(font,ellipsize(font,feedback,feedbackWidth),feedbackX,bounds.footerY()+(CONTROL-LINE)/2,failed?ERROR:MUTED,false);
     }

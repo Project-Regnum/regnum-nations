@@ -32,6 +32,7 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
     private int sequence,page,offset,visible,listTop,actionsY;
     private long sent,received;
     private FolioBounds bounds;
+    private RoyalTable table;
     private EditBox search;
     private boolean composingActions;
     private int actionLeft, actionWidth, actionTop;
@@ -47,13 +48,13 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
     private boolean mutable() { return ready()&&confirmation==null&&canMutate(); }
     private Button control(int x,int y,int width,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) {
         if (composingActions) { x=actionLeft; y=actionTop; width=actionWidth; actionTop+=CONTROL+4; }
-        Button button=addRenderableWidget(new RoyalButton(x,y,width,label,b -> action.run(),style));
+        Button button=addRenderableWidget(new RoyalButton(x,y,width,label,b -> action.run(),style).royal());
         availability.add(() -> button.active=enabled.getAsBoolean()); return button;
     }
     private Button control(int x,int y,int width,Component label,Runnable action,BooleanSupplier enabled) { return control(x,y,width,label,action,enabled,ButtonStyle.NORMAL); }
 
     @Override protected void init() {
-        availability.clear(); bounds=folioBounds(width,height,640,360);
+        availability.clear(); table=null; bounds=folioBounds(width,height,640,360);
         int content=bounds.contentWidth();
         boolean wide=content>=440&&height>=310;
         int rail=wide?174:content;
@@ -65,14 +66,14 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
         sections(bounds.left(),bounds.y()+43,content,tab,Tab.values(),
                 value -> message("tab."+value.name().toLowerCase(Locale.ROOT)),
                 value -> { tab=value; selected=null; offset=0; page=0; read(); },
-                button -> { addRenderableWidget(button); availability.add(() -> button.active=!busy()&&confirmation==null); },
+                button -> { addRenderableWidget(button.royal()); availability.add(() -> button.active=!busy()&&confirmation==null); },
                 () -> !busy()&&confirmation==null);
         int searchWidth=Math.max(48,content-76-GAP);
         search=addRenderableWidget(field(font,bounds.left(),bounds.y()+69,searchWidth,message("search")));
         search.setMaxLength(64); search.setValue(query); search.setHint(message("search_hint")); search.setResponder(value -> query=value);
         search.setEditable(!busy()&&confirmation==null);
         control(bounds.left()+searchWidth+GAP,bounds.y()+69,content-searchWidth-GAP,!showList?text("selection_clear"):message("search"),() -> { if (!showList) { selected=null; rebuildWidgets(); } else { page=0; offset=0; selected=null; read(); } },() -> !busy()&&confirmation==null);
-        actionsY=bounds.footerY()-CONTROL-GAP; listTop=bounds.y()+108;
+        actionsY=bounds.footerY()-CONTROL-GAP; listTop=bounds.y()+119;
         visible=Math.clamp((actionsY-listTop-GAP)/(CONTROL+2),1,PAGE_SIZE);
         Button confirmationButton=null;
         if (confirmation!=null) {
@@ -83,20 +84,32 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
         } else {
             if (showList&&state!=null&&!state.entries().isEmpty()) {
                 offset=Math.clamp(offset,0,Math.max(0,state.entries().size()-1));
+                boolean people=tab==Tab.GOVERNMENT;
+                int mid=listWidth/2, status=listWidth-63;
+                table=new RoyalTable(bounds.left(),listTop-RoyalTable.HEADER,listWidth,
+                        people?List.of(RoyalGraphics.text("name"),RoyalGraphics.text("role"),RoyalGraphics.text("presence"))
+                                :List.of(RoyalGraphics.text("name"),RoyalGraphics.text("record_detail")),
+                        people?new int[]{23,Math.min(mid,status-52),status,listWidth}:new int[]{23,mid,listWidth});
                 for (int i=offset;i<Math.min(state.entries().size(),offset+visible);i++) {
                     Entry entry=state.entries().get(i);
-                    Component label=entry.role()!=null?message("member",name(entry),role(entry.role()),message(entry.online()?"online":"offline"))
-                            :tab==Tab.CITIES||tab==Tab.AVAILABLE?name(entry):message("entry",name(entry),entry.detail());
-                    var row=(RoyalButton)control(bounds.left(),listTop+(i-offset)*(CONTROL+2),listWidth,label,
-                            () -> { selected=entry.id(); rebuildWidgets(); },() -> ready());
+                    Component second=entry.role()!=null?role(entry.role()):Component.literal(entry.detail());
+                    List<RoyalTable.Cell> cells=new ArrayList<>();
+                    cells.add(new RoyalTable.Cell(name(entry),RoyalGraphics.INK,false));
+                    cells.add(new RoyalTable.Cell(second,RoyalGraphics.MUTED,false));
+                    if (people) cells.add(new RoyalTable.Cell(entry.role()==null?RoyalGraphics.text("undisclosed"):message(entry.online()?"online":"offline"),
+                            entry.online()?RoyalGraphics.GREEN:RoyalGraphics.MUTED,true));
+                    RoyalTable.Marker marker=people?(g,x,y,size) -> CitizenFaces.draw(g,entry.id(),x,y,size)
+                            :(g,x,y,size) -> RoyalGraphics.icon(g,RoyalGraphics.Icon.CITY,x,y,size);
+                    var row=addRenderableWidget(table.row(i-offset,marker,cells,() -> { selected=entry.id(); rebuildWidgets(); }));
                     row.selected(entry.id().equals(selected));
+                    availability.add(() -> row.active=ready());
                 }
             } else if (showList) addRenderableWidget(paragraph(font,bounds.left(),listTop,listWidth-GAP,Math.max(CONTROL,actionsY-listTop-GAP),
                     state==null?feedback:message(state.matches()==0&&!query.isBlank()?"no_matches":"empty."+tab.name().toLowerCase(Locale.ROOT))));
             actionLeft=wide?bounds.right()-rail:bounds.left(); actionWidth=rail;
             Entry chosen=selected();
             if (chosen!=null) {
-                if (wide) addRenderableWidget(paragraph(font,actionLeft,listTop,rail-GAP,32,
+                if (wide) addRenderableWidget(paragraph(font,actionLeft+24,listTop+3,rail-GAP-24,28,
                         name(chosen).copy().append(chosen.role()==null?Component.empty():Component.literal("\n").append(role(chosen.role())))));
                 actionTop=wide?listTop+38:listTop;
                 composingActions=true; actions(rail); composingActions=false;
@@ -212,17 +225,18 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
     @Override public Component getNarrationMessage() { return title.copy().append(". ").append(summary()).append(". ").append(feedback)
             .append(". ").append(confirmation==null?Component.empty():confirmationText); }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        g.fill(0,0,width,height,BACKGROUND); AtlasGraphics.folio(g,bounds.x(),bounds.y(),bounds.width(),bounds.height());
-        heading(g,font,title,bounds.left(),bounds.y()+12,bounds.contentWidth()-108);
+        g.fill(0,0,width,height,BACKGROUND);
+        RoyalGraphics.folio(g,font,bounds,title,RoyalGraphics.Icon.CROWN,RoyalGraphics.Scene.COURT,bounds.contentWidth()-108);
         if (state!=null&&state.kingdom()!=null) dev.sakhno.regnum.nations.client.heraldry.HeraldryTextures.draw(g,
                 dev.sakhno.regnum.nations.client.heraldry.HeraldryClient.arms(state.kingdom()),bounds.right()-120,bounds.y()+9,16,20);
         if (confirmation==null&&bounds.contentWidth()>=440&&height>=310) {
             int panelLeft=bounds.right()-174;
-            panel(g,panelLeft-4,listTop-4,bounds.right()+4,bounds.footerY()-GAP);
+            RoyalGraphics.panel(g,panelLeft-4,listTop-7,bounds.right()-panelLeft+8,bounds.footerY()-listTop+1);
+            if (tab==Tab.GOVERNMENT && selected()!=null) CitizenFaces.draw(g,selected().id(),panelLeft+2,listTop+3,18);
         }
         Component summary=summary();
         g.drawString(font,ellipsize(font,summary,bounds.contentWidth()),bounds.left(),bounds.y()+27,INK,false);
-        g.drawString(font,ellipsize(font,(bounds.contentWidth()<440||height<310)&&selected()!=null&&confirmation==null?name(selected()):feedback,bounds.contentWidth()),bounds.left(),bounds.y()+94,failed?ERROR:MUTED,false);
+        g.drawString(font,ellipsize(font,(bounds.contentWidth()<440||height<310)&&selected()!=null&&confirmation==null?name(selected()):feedback,bounds.contentWidth()),bounds.left()+(table==null&&tab==Tab.GOVERNMENT&&selected()!=null&&confirmation==null?21:0),bounds.y()+94,failed?ERROR:MUTED,false);
         if (state!=null) {
             int start=state.matches()==0?0:page*PAGE_SIZE+offset+1,end=Math.min(state.matches(),page*PAGE_SIZE+Math.min(state.entries().size(),offset+visible));
             Component paging=message("page",start,end,state.matches());
@@ -230,6 +244,9 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
             if (confirmation==null&&(bounds.contentWidth()>=440&&height>=310||selected()==null))
                 g.drawCenteredString(font,ellipsize(font,paging,listWidth-120),bounds.left()+listWidth/2,bounds.footerY()-CONTROL-GAP+6,MUTED);
         }
+        if (table!=null) table.header(g,font);
+        if (confirmation==null && tab==Tab.GOVERNMENT && selected()!=null && table==null)
+            CitizenFaces.draw(g,selected().id(),bounds.left(),bounds.y()+89,16);
         super.render(g,mx,my,delta);
     }
 }

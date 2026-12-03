@@ -1111,5 +1111,12 @@
   "royal_ui.regnum-nations.confirmation": "Підтвердження дії",
   "royal_ui.regnum-nations.activity_short": "Події",
   "royal_ui.regnum-nations.elections": "Вибори",
-  "royal_ui.regnum-nations.invite_tab": "Набір"
+  "royal_ui.regnum-nations.invite_tab": "Набір",
+  "royal_ui.regnum-nations.seat": "Столиця · %s",
+  "royal_ui.regnum-nations.realm_members": "Міста · громадяни",
+  "royal_ui.regnum-nations.realm_counts": "%s · %s",
+  "royal_ui.regnum-nations.relation": "Відносини",
+  "royal_ui.regnum-nations.record_detail": "Запис",
+  "royal_ui.regnum-nations.treaty_review": "Перевірка договору",
+  "royal_ui.regnum-nations.next_records": "Наступні записи"
 }

@@ -46,14 +46,20 @@ public final class KingdomManagementScreen extends RoyalScreen {
         else if (section==Section.KINGDOM) {
             atlas=new KingdomAtlasView(font,width,height,state,expandedAtlasRecord,this::request,this::onClose,this::relocate,() -> minecraft.setScreen(new KingdomAdministrationScreen(this)),() -> minecraft.setScreen(new DiplomacyScreen(this)),this::navigate,
                     () -> { expandedAtlasRecord=!expandedAtlasRecord; rebuildWidgets(); if (atlas.disclosure!=null) setInitialFocus(atlas.disclosure); },requested!=0,failed);
-            for (AbstractWidget widget:atlas.widgets()) addRenderableWidget(widget);
+            for (AbstractWidget widget:atlas.widgets()) {
+                if (widget instanceof RoyalButton button) button.royal();
+                addRenderableWidget(widget);
+            }
             refresh=atlas.refresh; readout=atlas.record;
             setInitialFocus(atlas.initialFocus);
         } else {
             civic=new CityAtlasView(font,width,height,state,section==Section.TERRITORIES,expandedCityRecord,this::request,this::onClose,this::relocate,
                     () -> minecraft.setScreen(new CitizenManagementScreen(this)),this::navigate,
                     () -> { expandedCityRecord=!expandedCityRecord; rebuildWidgets(); if (civic.disclosure!=null) setInitialFocus(civic.disclosure); },requested!=0,failed);
-            for (AbstractWidget widget:civic.widgets()) addRenderableWidget(widget);
+            for (AbstractWidget widget:civic.widgets()) {
+                if (widget instanceof RoyalButton button) button.royal();
+                addRenderableWidget(widget);
+            }
             refresh=civic.refresh; readout=civic.record;
             setInitialFocus(civic.initialFocus);
         }
@@ -68,7 +74,7 @@ public final class KingdomManagementScreen extends RoyalScreen {
         addRenderableWidget(overview.destination(0, text("city_section"), RoyalGraphics.Icon.CITY, RoyalGraphics.Scene.TOWN, () -> navigate(0)));
         addRenderableWidget(overview.destination(1, text("kingdom_section"), RoyalGraphics.Icon.CROWN, RoyalGraphics.Scene.COURT, () -> navigate(1)));
         addRenderableWidget(overview.destination(2, Component.translatable("citizen_ui.regnum-nations.title"), RoyalGraphics.Icon.PEOPLE,
-                RoyalGraphics.Scene.TOWN, () -> minecraft.setScreen(new CitizenManagementScreen(this))));
+                RoyalGraphics.Scene.REGISTRY, () -> minecraft.setScreen(new CitizenManagementScreen(this))));
         var government = addRenderableWidget(overview.destination(3, text("government"), RoyalGraphics.Icon.GOVERNMENT, RoyalGraphics.Scene.COURT, () -> {
             UUID scope = ownState ? realm.id() : city.id();
             minecraft.getConnection().sendCommand("regnum government " + scope + (ownState ? " overview" : " municipal"));
@@ -76,9 +82,9 @@ public final class KingdomManagementScreen extends RoyalScreen {
         government.active = ownState || ownCity;
         addRenderableWidget(overview.destination(4, text("territories"), RoyalGraphics.Icon.LAND, RoyalGraphics.Scene.ATLAS, () -> navigate(2)));
         boolean hasPolity = state != null && (state.ownKingdom() != null || state.ownSettlement() != null);
-        addRenderableWidget(overview.destination(5, text("diplomacy_section"), RoyalGraphics.Icon.TREATY, RoyalGraphics.Scene.COURT,
+        addRenderableWidget(overview.destination(5, text("diplomacy_section"), RoyalGraphics.Icon.TREATY, RoyalGraphics.Scene.DIPLOMACY,
                 () -> minecraft.setScreen(new DiplomacyScreen(this)))).active = hasPolity;
-        addRenderableWidget(overview.destination(6, text("wars"), RoyalGraphics.Icon.WAR, RoyalGraphics.Scene.TOWN,
+        addRenderableWidget(overview.destination(6, text("wars"), RoyalGraphics.Icon.WAR, RoyalGraphics.Scene.WAR,
                 () -> minecraft.setScreen(new WarfareScreen(this)))).active = hasPolity;
         var economy = economyTarget();
         addRenderableWidget(overview.destination(7, text("economy_section"), RoyalGraphics.Icon.COINS, RoyalGraphics.Scene.TOWN, () -> navigate(4)))
@@ -171,7 +177,7 @@ public final class KingdomManagementScreen extends RoyalScreen {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         Component message=status();
-        if (atlas!=null) atlas.render(g,message,failed);
+        if (atlas!=null) atlas.render(g,message,failed,overviewDetails);
         else if (civic!=null) civic.render(g,message,failed);
         else {
             g.fill(0,0,width,height,BACKGROUND);

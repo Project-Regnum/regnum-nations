@@ -48,6 +48,10 @@ public class RegnumNationsClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(dev.sakhno.regnum.nations.networking.ObeliskRelocationPayloads.Reply.TYPE,(payload,context) -> {
             if (context.client().screen instanceof dev.sakhno.regnum.nations.client.ui.ObeliskRelocationScreen screen) screen.accept(payload);
         });
+        dev.sakhno.regnum.nations.client.ui.CitizenFaces.initialize();
+        ClientPlayNetworking.registerGlobalReceiver(dev.sakhno.regnum.nations.networking.CitizenPortraits.TYPE, (payload, context) -> {
+            if (context.client().screen instanceof dev.sakhno.regnum.nations.client.ui.CitizenManagementScreen screen) screen.acceptPortraits(payload);
+        });
         ClientPlayNetworking.registerGlobalReceiver(dev.sakhno.regnum.nations.networking.CitizenManagementPayloads.State.TYPE,(payload,context) -> {
             if (context.client().screen instanceof dev.sakhno.regnum.nations.client.ui.CitizenManagementScreen screen) screen.accept(payload);
         });

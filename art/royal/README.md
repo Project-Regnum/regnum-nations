@@ -14,3 +14,7 @@ icons separately in the selected language.
 Run `python art/royal/paint.py` with Pillow to regenerate the assets in
 `src/main/resources/assets/regnum-nations/textures/gui/royal/`. Repack the mod
 to see the changes. Keep the atlas cell order in sync with `RoyalGraphics`.
+
+`chapters.png` adds three original chapter illustrations. Its equal rows depict
+townspeople in a market, a treaty at a scribe's table and opposing standards on
+a castle rampart. The generator crops each row into a separate client texture.

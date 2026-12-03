@@ -5,6 +5,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import java.util.ArrayList;
+import java.util.List;
+import dev.sakhno.regnum.nations.client.ui.RoyalGraphics.Icon;
+import dev.sakhno.regnum.nations.client.ui.RoyalGraphics.Scene;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 
 /** Server-authored pages use the same command handlers as typed ballots. */
@@ -12,6 +17,18 @@ public final class GovernanceScreen extends RoyalScreen {
     private final GovernancePage page;
     private final Screen parent;
     private int offset;
+    private final Charter charter;
+    private final List<Record> records = new ArrayList<>();
+    private record Record(GovernancePage.Row row, int x, int y, int width, int height) { }
+
+    private enum Charter {
+        MONARCHY(Icon.CROWN, Scene.COURT), REPUBLIC(Icon.BALLOT, Scene.REGISTRY),
+        COUNCIL(Icon.COUNCIL, Scene.DIPLOMACY), MUNICIPAL(Icon.CITY, Scene.TOWN), GENERAL(Icon.GOVERNMENT, Scene.COURT);
+
+        final Icon icon;
+        final Scene scene;
+        Charter(Icon icon, Scene scene) { this.icon=icon; this.scene=scene; }
+    }
     private GovernancePage.Row editing;
     private String draft="7";
     private final java.util.Set<String> selectedGrants=new java.util.LinkedHashSet<>();
@@ -23,9 +40,32 @@ public final class GovernanceScreen extends RoyalScreen {
         super(page.heading());
         this.page=page;
         parent=previous instanceof GovernanceScreen folio ? folio.parent : previous;
+        charter=charter(page,previous);
+    }
+
+    private static Charter charter(GovernancePage page, Screen previous) {
+        for (var row : page.rows()) {
+            String key=key(row.label());
+            switch (key) {
+                case "monarchy", "monarchy_rules" -> { return Charter.MONARCHY; }
+                case "republic", "election_phase", "stage" -> { return Charter.REPUBLIC; }
+                case "council", "quorum", "seat_holder" -> { return Charter.COUNCIL; }
+                case "local_head" -> { return Charter.MUNICIPAL; }
+                default -> { }
+            }
+        }
+        return previous instanceof GovernanceScreen screen ? screen.charter : Charter.GENERAL;
+    }
+
+    private static String key(Component component) {
+        if (component.getContents() instanceof TranslatableContents contents
+                && contents.getKey().startsWith("governance.regnum-nations."))
+            return contents.getKey().substring("governance.regnum-nations.".length());
+        return "";
     }
     @Override protected void init() {
-        var b=folioBounds(width,height,520,340);
+        records.clear();
+        var b=folioBounds(width,height,620,380);
         if (editing!=null&&editing.command().endsWith(" define ")) {
             defineOffice(b);
             return;
@@ -43,20 +83,40 @@ public final class GovernanceScreen extends RoyalScreen {
             setInitialFocus(field);
             return;
         }
-        int count=Math.max(1,(b.footerY()-b.y()-40)/(CONTROL+3));
-        offset=Math.clamp(offset,0,Math.max(0,page.rows().size()-count));
-        for(int i=offset;i<Math.min(page.rows().size(),offset+count);i++) {
+        int top=b.y()+47, rowHeight=30;
+        boolean wide=b.contentWidth()>=425;
+        int count=Math.max(1,(b.footerY()-top-4)/rowHeight);
+        int capacity=count*(wide?2:1);
+        offset=Math.clamp(offset,0,Math.max(0,page.rows().size()-capacity));
+        int colWidth=wide?(b.contentWidth()-GAP)/2:b.contentWidth();
+        for (int i=offset;i<Math.min(page.rows().size(),offset+capacity);i++) {
             var row=page.rows().get(i);
-            int y=b.y()+34+(i-offset)*(CONTROL+3);
-            if(row.command().isEmpty()) {
-                addRenderableWidget(paragraph(font,b.left(),y,b.contentWidth(),CONTROL,row.label()));
-            } else addRenderableWidget(new RoyalButton(b.left(),y,b.contentWidth(),row.label(),w -> select(row)));
+            int local=i-offset, x=b.left()+(local/count)*(colWidth+GAP), y=top+(local%count)*rowHeight;
+            if (row.command().isEmpty()) records.add(new Record(row,x,y,colWidth,rowHeight-3));
+            else addRenderableWidget(new RoyalAction(x,y,colWidth,rowHeight-3,row.label(),rowIcon(key(row.label())),
+                    RoyalAction.Style.SECONDARY,null,() -> select(row)));
         }
-        if(page.rows().size()>count) {
-            addRenderableWidget(new RoyalButton(b.left(),b.footerY(),48,Component.literal("↑"),w -> { offset-=count; rebuildWidgets(); })).active=offset>0;
-            addRenderableWidget(new RoyalButton(b.left()+52,b.footerY(),48,Component.literal("↓"),w -> { offset+=count; rebuildWidgets(); })).active=offset+count<page.rows().size();
+        if (page.rows().size()>capacity) {
+            addRenderableWidget(new RoyalAction(b.left(),b.footerY(),25,CONTROL,KingdomUi.text("back"),Icon.BACK,
+                    RoyalAction.Style.ICON,null,() -> { offset=Math.max(0,offset-capacity); rebuildWidgets(); })).active=offset>0;
+            addRenderableWidget(new RoyalAction(b.left()+30,b.footerY(),25,CONTROL,RoyalGraphics.text("next_records"),Icon.NEXT,
+                    RoyalAction.Style.ICON,null,() -> { offset+=capacity; rebuildWidgets(); })).active=offset+capacity<page.rows().size();
         }
-        addRenderableWidget(new RoyalButton(b.right()-72,b.footerY(),72,Component.translatable("gui.done"),w -> onClose()));
+        addRenderableWidget(new RoyalAction(b.right()-85,b.footerY(),85,CONTROL,Component.translatable("gui.done"),
+                Icon.CLOSE,RoyalAction.Style.SECONDARY,null,this::onClose));
+    }
+
+    private Icon rowIcon(String key) {
+        return switch (key) {
+            case "ballot", "election_phase", "vote_for", "stage", "results" -> Icon.BALLOT;
+            case "seat_holder", "quorum", "motion_progress" -> Icon.COUNCIL;
+            case "head", "local_head" -> charter.icon;
+            case "citizens" -> Icon.PEOPLE;
+            case "approve" -> Icon.CONFIRM;
+            case "reject" -> Icon.CLOSE;
+            case "offices", "municipal" -> Icon.GOVERNMENT;
+            default -> Icon.TREATY;
+        };
     }
     private void defineOffice(FolioBounds bounds) {
         int x=bounds.left(),w=bounds.contentWidth(),y=bounds.y()+38;
@@ -114,12 +174,36 @@ public final class GovernanceScreen extends RoyalScreen {
         if(editing!=null) { editing=null; rebuildWidgets(); }
         else minecraft.setScreen(parent);
     }
+    @Override public Component getNarrationMessage() {
+        var narration=title.copy();
+        for (var record : records) narration.append(". ").append(record.row().label());
+        return narration;
+    }
+
     @Override public void render(GuiGraphics g,int x,int y,float delta) {
-        var b=folioBounds(width,height,520,340);
+        var b=folioBounds(width,height,620,380);
         g.fill(0,0,width,height,0xff1b201e);
-        frame(g,font,editing==null?title:editing.label(),b.x(),b.y(),b.width(),b.height());
+        RoyalGraphics.folio(g,font,b,editing==null?title:editing.label(),charter.icon,charter.scene,b.contentWidth());
+        for (var record : records) {
+            var label=record.row().label();
+            String key=key(label);
+            boolean emphasis=key.equals("election_phase") || key.equals("quorum") || key.equals("head") || key.equals("stage");
+            RoyalGraphics.panel(g,record.x(),record.y(),record.width(),record.height());
+            RoyalGraphics.icon(g,rowIcon(key),record.x()+7,record.y()+5,16);
+            var lines=font.split(label,record.width()-34);
+            int rowY=record.y()+(lines.size()==1?9:4);
+            for (var line : lines.subList(0,Math.min(2,lines.size()))) {
+                g.drawString(font,line,record.x()+27,rowY,emphasis?RoyalGraphics.GOLD:RoyalGraphics.INK,false);
+                rowY+=10;
+            }
+        }
         if (sentAt!=0||timedOut)
             g.drawString(font,ellipsize(font,text(timedOut?"timeout":"loading"),b.contentWidth()/2),b.left()+100,b.footerY()+6,timedOut?ERROR:MUTED,false);
         super.render(g,x,y,delta);
+        for (var record : records) {
+            if (x>=record.x() && x<record.x()+record.width() && y>=record.y() && y<record.y()+record.height()
+                    && font.split(record.row().label(),record.width()-34).size()>2)
+                tooltip(g,font,record.row().label(),x,y);
+        }
     }
 }

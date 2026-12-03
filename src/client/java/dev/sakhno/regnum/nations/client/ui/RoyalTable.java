@@ -32,16 +32,23 @@ final class RoyalTable {
             line(g, font, headings.get(i), x + edges[i], y + 5, edges[i + 1] - edges[i] - 3, GOLD);
     }
 
+    @FunctionalInterface
+    interface Marker { void draw(GuiGraphics graphics, int x, int y, int size); }
+
     RoyalAction row(int index, Icon icon, List<Cell> cells, Runnable select) {
+        return row(index, (g, x, y, size) -> icon(g, icon, x, y, size), cells, select);
+    }
+
+    RoyalAction row(int index, Marker marker, List<Cell> cells, Runnable select) {
         var label = Component.empty();
         for (Cell cell : cells) {
             if (!label.getSiblings().isEmpty()) label.append(". ");
             label.append(cell.text());
         }
-        var row = new RoyalAction(x, bodyY() + index * ROW, width, ROW, label, icon, RoyalAction.Style.ROW, null, select) {
+        var row = new RoyalAction(x, bodyY() + index * ROW, width, ROW, label, null, RoyalAction.Style.ROW, null, select) {
             @Override protected void renderLabel(GuiGraphics g, Font font, int color, int offset) {
                 int oy = getY() + offset;
-                icon(g, icon, x + 4, oy + 2, 16);
+                marker.draw(g, x + 4, oy + 2, 16);
                 for (int i = 0; i < cells.size(); i++) {
                     var cell = cells.get(i);
                     int colWidth = edges[i + 1] - edges[i] - 4;

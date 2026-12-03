@@ -140,3 +140,9 @@ if (SOURCE / "panoramas.png").exists():
     for row, name in enumerate(("town", "court", "atlas")):
         crop = art.crop((0, row*art.height//3, art.width, (row+1)*art.height//3))
         crop.resize((384, 128), Image.Resampling.BOX).save(OUTPUT / f"{name}.png")
+
+if (SOURCE / "chapters.png").exists():
+    art = Image.open(SOURCE / "chapters.png").convert("RGB")
+    for row, name in enumerate(("registry", "diplomacy", "war")):
+        crop = art.crop((0, row*art.height//3, art.width, (row+1)*art.height//3))
+        crop.resize((384, 128), Image.Resampling.BOX).save(OUTPUT / f"{name}.png")

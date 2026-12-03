@@ -34,7 +34,7 @@ public final class TerritoryScreen extends RoyalScreen {
     private static String key(Enum<?> value) { return value.name().toLowerCase(Locale.ROOT); }
     private boolean busy() { return sent!=0||queued; }
     private void button(int x,int y,int w,int h,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) {
-        Button button=addRenderableWidget(new RoyalButton(x,y,w,label,b -> action.run(),style).royal());
+        Button button=addRenderableWidget(new RoyalButton(x,y,w,label,b -> action.run(),style));
         button.setHeight(h);
         button.setTooltip(null); availability.add(() -> button.active=enabled.getAsBoolean());
         if (label.equals(text("cancel"))) setInitialFocus(button);
@@ -46,7 +46,7 @@ public final class TerritoryScreen extends RoyalScreen {
                 () -> minecraft.setScreen(new PoliticalMapScreen(null,false,this)),() -> !busy()&&confirmation==null,ButtonStyle.PRIMARY);
         sections(bounds.left(),bounds.y()+48,w,tab,Tab.values(),value -> message("tab."+key(value)),value -> {
             tab=value; page=offset=0; selectedDemand=null; demand=null; confirmation=null; read();
-        },control -> { addRenderableWidget(control.royal()); availability.add(() -> control.active=!busy()&&confirmation==null&&(control.getMessage().equals(message("tab."+key(Tab.KINGDOM)))?state!=null&&state.kingdom()!=null:true)); },() -> !busy()&&confirmation==null);
+        },control -> { addRenderableWidget(control); availability.add(() -> control.active=!busy()&&confirmation==null&&(control.getMessage().equals(message("tab."+key(Tab.KINGDOM)))?state!=null&&state.kingdom()!=null:true)); },() -> !busy()&&confirmation==null);
         int top=bounds.y()+78,actionsY=bounds.footerY()-CONTROL-GAP,bodyHeight=Math.max(15,actionsY-top-GAP);
         if (confirmation!=null) {
             addRenderableWidget(paragraph(font,bounds.left(),top,w-GAP,bodyHeight,message("confirm_abandon",KingdomUi.dimension(dimension),x,z).copy().append("\n\n").append(details())));

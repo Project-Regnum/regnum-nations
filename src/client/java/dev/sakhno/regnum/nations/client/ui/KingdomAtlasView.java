@@ -123,7 +123,7 @@ final class KingdomAtlasView {
         if (bannerScale==2) RoyalGraphics.line(g,font,
                 details==null || details.form().isEmpty() ? access : Component.translatable("governance.regnum-nations."+details.form()),
                 textX,rulerY+28,textWidth,RoyalGraphics.GOLD);
-        AtlasGraphics.divider(g,bounds.left(),headerBottom,bodyWidth);
+        RoyalGraphics.divider(g,bounds.left(),headerBottom,bodyWidth);
         if (kingdom!=null&&record==null) {
             int columns = details==null ? 2 : 3;
             int w=(bodyWidth-(columns-1)*GAP)/columns;

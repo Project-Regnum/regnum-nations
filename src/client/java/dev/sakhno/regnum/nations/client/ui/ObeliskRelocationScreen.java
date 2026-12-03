@@ -79,8 +79,8 @@ public final class ObeliskRelocationScreen extends RoyalScreen {
     @Override public void onClose() { parent.refreshOnOpen(); minecraft.setScreen(parent); }
     @Override public Component getNarrationMessage() { return title.copy().append(". ").append(feedback); }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        g.fill(0,0,width,height,BACKGROUND); AtlasGraphics.folio(g,bounds.x(),bounds.y(),bounds.width(),bounds.height());
-        heading(g,font,title,bounds.left(),bounds.y()+16,bounds.contentWidth());
+        g.fill(0,0,width,height,BACKGROUND);
+        RoyalGraphics.folio(g,font,bounds,title,RoyalGraphics.Icon.LAND,RoyalGraphics.Scene.ATLAS,bounds.contentWidth());
         int w=(bounds.contentWidth()-GAP*2)/3;
         for (int i=0;i<3;i++) g.drawString(font,new String[]{"X","Y","Z"}[i],bounds.left()+i*(w+GAP),bounds.y()+112,MUTED,false);
         super.render(g,mx,my,delta);

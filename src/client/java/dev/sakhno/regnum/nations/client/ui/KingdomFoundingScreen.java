@@ -109,19 +109,20 @@ public final class KingdomFoundingScreen extends RoyalScreen {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         g.fill(0,0,width,height,BACKGROUND);
-        AtlasGraphics.folio(g,left,top,panelWidth,panelHeight);
-        AtlasGraphics.civicSeal(g,bounds.left(),top+10,PoliticalColors.rgb(color));
+        RoyalGraphics.surface(g,left,top,panelWidth,panelHeight,city?RoyalGraphics.Scene.TOWN:RoyalGraphics.Scene.COURT);
+        RoyalGraphics.heraldry(g,null,PoliticalColors.rgb(color),
+                city?RoyalGraphics.Icon.CITY:RoyalGraphics.Icon.CROWN,bounds.left(),top+8,34);
         g.drawString(font,documentLabel,bounds.left()+48,top+12,AtlasGraphics.LIGHT,false);
         g.pose().pushPose(); g.pose().translate(bounds.left()+48,top+27,0); g.pose().scale(titleScale,titleScale,1);
         g.drawString(font,displayTitle,0,0,INK,false); g.pose().popPose();
-        AtlasGraphics.divider(g,bounds.left(),top+headerHeight,bounds.contentWidth());
+        RoyalGraphics.divider(g,bounds.left(),top+headerHeight,bounds.contentWidth());
         heading(g,font,text(city?"city_name":"kingdom_name"),bounds.left(),formY,bounds.contentWidth());
         g.drawString(font,ellipsize(font,validation,bounds.contentWidth()),bounds.left(),formY+VALIDATION_Y,validName||input.isBlank()?MUTED:ERROR,false);
         heading(g,font,text("political_color"),bounds.left(),formY+COLOR_LABEL_Y,bounds.contentWidth());
         int previewY=formY+PREVIEW_Y;
         g.fill(bounds.left(),previewY,bounds.left()+22,previewY+22,BORDER);
         g.fill(bounds.left()+1,previewY+1,bounds.left()+21,previewY+21,PoliticalColors.map(color));
-        AtlasGraphics.sprite(g,bounds.left()+3,previewY+3,64,32,16,16,1);
+        RoyalGraphics.icon(g,city?RoyalGraphics.Icon.CITY:RoyalGraphics.Icon.CROWN,bounds.left()+3,previewY+3,16);
         g.drawString(font,ellipsize(font,text("color_preview",text("color_"+color)),bounds.contentWidth()-30),bounds.left()+30,previewY+1,INK,false);
         g.drawString(font,previewLabel,bounds.left()+30,previewY+12,MUTED,false);
         super.render(g,mx,my,delta);

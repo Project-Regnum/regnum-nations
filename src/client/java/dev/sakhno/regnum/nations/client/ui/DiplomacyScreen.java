@@ -5,6 +5,7 @@ import dev.sakhno.regnum.nations.kingdom.DiplomacyData.ProposalType;
 import dev.sakhno.regnum.nations.api.client.v1.NationsIdentity;
 import dev.sakhno.regnum.nations.kingdom.KingdomPermission;
 import dev.sakhno.regnum.nations.networking.InterstatePayloads.*;
+import dev.sakhno.regnum.nations.networking.PolityPresentation;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -22,6 +23,7 @@ public final class DiplomacyScreen extends RoyalScreen {
     private UUID focus;
     private State state;
     private Profile profile;
+    private Map<UUID,PolityPresentation.Record> presentation=Map.of();
     private Tab tab=Tab.KINGDOMS;
     private Filter filter=Filter.ALL;
     private String search="";
@@ -47,7 +49,7 @@ public final class DiplomacyScreen extends RoyalScreen {
     private Entry selected() { return state==null?null:state.entries().stream().filter(e -> e.kingdom().equals(selected)).findFirst().orElse(null); }
     private boolean mutable() { return !busy()&&state!=null&&state.manage()&&confirmation==null&&canMutate(); }
     private Button button(int x,int y,int w,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) {
-        Button b=addRenderableWidget(new RoyalButton(x,y,w,label,ignored -> action.run(),style).royal());
+        Button b=addRenderableWidget(new RoyalButton(x,y,w,label,ignored -> action.run(),style));
         if (font.width(label)<=w-12) b.setTooltip(null);
         availability.add(() -> b.active=enabled.getAsBoolean());
         if (label.equals(text("cancel"))) setInitialFocus(b);
@@ -89,8 +91,11 @@ public final class DiplomacyScreen extends RoyalScreen {
                 int start=listTop+23;
                 addRenderableWidget(paragraph(font,bounds.left()+9,start,w-18,Math.max(10,actionsY-start-GAP),details(selected())));
             } else {
-                table=new RoyalTable(bounds.left(),listTop-RoyalTable.HEADER,w,
-                        List.of(text("kingdom_section"),RoyalGraphics.text("relation")),23,w*3/5,w);
+                boolean charterColumn=w>=370;
+                table=charterColumn?new RoyalTable(bounds.left(),listTop-RoyalTable.HEADER,w,
+                        List.of(text("kingdom_section"),RoyalGraphics.text("charter"),RoyalGraphics.text("relation")),23,w*2/5,w*7/10,w)
+                        :new RoyalTable(bounds.left(),listTop-RoyalTable.HEADER,w,
+                                List.of(text("kingdom_section"),RoyalGraphics.text("relation")),23,w*3/5,w);
                 visible=Math.clamp((actionsY-listTop-GAP)/RoyalTable.ROW,1,PAGE_SIZE);
                 if (state==null||state.entries().isEmpty())
                     addRenderableWidget(paragraph(font,bounds.left()+6,listTop+5,w-12,Math.max(CONTROL,actionsY-listTop-9),message("empty")));
@@ -99,10 +104,11 @@ public final class DiplomacyScreen extends RoyalScreen {
                     for (int i=offset;i<Math.min(state.entries().size(),offset+visible);i++) {
                         Entry entry=state.entries().get(i);
                         Component status=relation(entry);
-                        var row=addRenderableWidget(table.row(i-offset,
-                                (g,x,y,size) -> NationsIdentity.drawKingdomArms(g,entry.kingdom(),x+1,y,12,16),
-                                List.of(new RoyalTable.Cell(Component.literal(entry.name()),RoyalGraphics.INK,false),
-                                        new RoyalTable.Cell(status,relationColor(entry.relation()),true)),
+                        var cells=new ArrayList<RoyalTable.Cell>();
+                        cells.add(new RoyalTable.Cell(Component.literal(entry.name()),RoyalGraphics.INK,false));
+                        if (charterColumn) cells.add(new RoyalTable.Cell(government(entry.kingdom()),RoyalGraphics.MUTED,false));
+                        cells.add(new RoyalTable.Cell(status,relationColor(entry),true));
+                        var row=addRenderableWidget(table.row(i-offset,(g,x,y,size) -> emblem(g,entry.kingdom(),x+1,y),cells,
                                 () -> openDetail(entry)));
                         row.selected(entry.kingdom().equals(selected));
                         availability.add(() -> row.active=!busy());
@@ -131,12 +137,19 @@ public final class DiplomacyScreen extends RoyalScreen {
     }
     private Component relation(Entry e) {
         Component status=state.kingdom()==null?message("no_relation"):message("relation."+key(e.relation()));
+        if (inTruce(e)) status=RoyalGraphics.text("truce");
         if (e.invitation()!=null) return status.copy().append(" · ").append(message(e.incoming()?"incoming":"outgoing"));
         return status;
     }
 
-    private static int relationColor(Relation relation) {
-        return switch (relation) {
+    private boolean inTruce(Entry e) {
+        var record=presentation.get(e.kingdom());
+        return record!=null&&record.truceUntil()>System.currentTimeMillis()&&e.relation()!=Relation.AT_WAR;
+    }
+
+    private int relationColor(Entry entry) {
+        if (inTruce(entry)) return RoyalGraphics.GOLD;
+        return switch (entry.relation()) {
             case ALLIED -> RoyalGraphics.GREEN;
             case HOSTILE, AT_WAR -> RoyalGraphics.RED;
             case NON_AGGRESSION -> RoyalGraphics.GOLD;
@@ -144,8 +157,23 @@ public final class DiplomacyScreen extends RoyalScreen {
         };
     }
 
+    private Component government(UUID id) {
+        var record=presentation.get(id);
+        if (record==null) return RoyalGraphics.text("undisclosed");
+        return record.form().equals("independent")?message("profile.independent"):Component.translatable("governance.regnum-nations."+record.form());
+    }
+
+    private void emblem(GuiGraphics g,UUID polity,int x,int y) {
+        var record=presentation.get(polity);
+        if (record!=null&&record.form().equals("independent")) {
+            g.fill(x,y+2,x+13,y+14,record.color());
+            RoyalGraphics.icon(g,RoyalGraphics.Icon.CITY,x,y+1,13);
+        } else NationsIdentity.drawKingdomArms(g,polity,x,y,12,16);
+    }
+
     private Component details(Entry e) {
-        var text=message("row",e.name(),state.kingdom()==null?message("no_relation"):message("relation."+key(e.relation()))).copy();
+        var text=message("row",e.name(),relation(e)).copy();
+        if (inTruce(e)) text.append("\n").append(RoyalGraphics.text("truce_until",date(presentation.get(e.kingdom()).truceUntil())));
         if (profile!=null&&profile.polity().equals(e.kingdom())) {
             var form=profile.form().equals("independent")?message("profile.independent"):Component.translatable("governance.regnum-nations."+profile.form());
             text.append("\n").append(form);
@@ -186,7 +214,8 @@ public final class DiplomacyScreen extends RoyalScreen {
         if (e.invitation()!=null) return (e.incoming()?List.of(Action.ACCEPT,Action.REJECT):List.of(Action.CANCEL))
                 .stream().filter(this::authorized).toList();
         List<Action> possible=switch (e.relation()) {
-            case NEUTRAL -> List.of(Action.INVITE,Action.PROPOSE_PACT,Action.HOSTILE,Action.DECLARE_WAR);
+            case NEUTRAL -> inTruce(e)?List.of(Action.INVITE,Action.PROPOSE_PACT,Action.HOSTILE)
+                    :List.of(Action.INVITE,Action.PROPOSE_PACT,Action.HOSTILE,Action.DECLARE_WAR);
             case HOSTILE -> List.of(Action.PROPOSE_PEACE,Action.DECLARE_WAR,e.ownHostility()?Action.NEUTRAL:Action.HOSTILE);
             case ALLIED -> List.of(Action.TERMINATE);
             case NON_AGGRESSION -> List.of(Action.END_PACT);
@@ -237,7 +266,7 @@ public final class DiplomacyScreen extends RoyalScreen {
     public void accept(State reply) {
         if (sent==0||reply.sequence()!=sequence) return;
         boolean focused=searchBox!=null&&getFocused()==searchBox;
-        invalidated=false; sent=0; pendingRead=false; state=reply; tab=reply.tab(); page=reply.page(); confirmation=null; confirming=null;
+        invalidated=false; sent=0; pendingRead=false; state=reply; presentation=Map.of(); tab=reply.tab(); page=reply.page(); confirmation=null; confirming=null;
         if (focus!=null) { selected=focus; detail=direct=true; focus=null; }
         if (selected()==null) { selected=null; detail=direct=false; }
         failed=!reply.result().isEmpty()&&!reply.success();
@@ -245,6 +274,16 @@ public final class DiplomacyScreen extends RoyalScreen {
         rebuildWidgets();
         if (focused&&searchBox!=null) { setFocused(searchBox); searchBox.moveCursorToEnd(false); }
     }
+    public void acceptPresentation(PolityPresentation reply) {
+        if (state==null||reply.sequence()!=state.sequence()||reply.sequence()!=sequence) return;
+        var records=new HashMap<UUID,PolityPresentation.Record>();
+        for (var record:reply.records()) records.put(record.polity(),record);
+        presentation=Map.copyOf(records);
+        boolean focused=searchBox!=null&&getFocused()==searchBox;
+        rebuildWidgets();
+        if (focused&&searchBox!=null) { setFocused(searchBox); searchBox.moveCursorToEnd(false); }
+    }
+
     public void acceptProfile(Profile reply) {
         if (reply.sequence()!=sequence||!detail||confirmation!=null||!reply.polity().equals(selected)) return;
         profile=reply;
@@ -258,7 +297,7 @@ public final class DiplomacyScreen extends RoyalScreen {
     }
     private boolean invalidated;
     public void invalidate() {
-        invalidated=true; state=null; profile=null; confirmation=null;
+        invalidated=true; state=null; profile=null; presentation=Map.of(); confirmation=null;
         if (direct) { focus=selected; direct=false; }
         selected=null; detail=false;
         if (parent instanceof KingdomManagementScreen menu) menu.invalidate();
@@ -299,11 +338,9 @@ public final class DiplomacyScreen extends RoyalScreen {
                     page*PAGE_SIZE+offset,visible,state.matches());
         } else if (detail&&selected()!=null&&confirmation==null) {
             RoyalGraphics.panel(g,bounds.left(),listTop-7,bounds.contentWidth(),Math.max(42,actionsY-listTop+4));
-            if (profile!=null && profile.polity().equals(selected) && profile.form().equals("independent"))
-                RoyalGraphics.icon(g,RoyalGraphics.Icon.CITY,bounds.left()+9,listTop+3,16);
-            else NationsIdentity.drawKingdomArms(g,selected,bounds.left()+9,listTop+1,16,20);
+            emblem(g,selected,bounds.left()+9,listTop+3);
             RoyalGraphics.heading(g,font,Component.literal(selected().name()),bounds.left()+30,listTop+3,bounds.contentWidth()*2/3-25,1.25f);
-            RoyalGraphics.badge(g,font,relation(selected()),bounds.right()-8,listTop+7,bounds.contentWidth()/3,relationColor(selected().relation()));
+            RoyalGraphics.badge(g,font,relation(selected()),bounds.right()-8,listTop+7,bounds.contentWidth()/3,relationColor(selected()));
         } else if (confirmation!=null) {
             RoyalGraphics.panel(g,bounds.left()-5,listTop-26,bounds.contentWidth()+10,bounds.footerY()-listTop-3);
             RoyalGraphics.ribbon(g,font,RoyalGraphics.text("treaty_review"),bounds.left()+3,listTop-22,bounds.contentWidth()-6);

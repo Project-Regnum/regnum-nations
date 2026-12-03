@@ -48,7 +48,7 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
     private boolean mutable() { return ready()&&confirmation==null&&canMutate(); }
     private Button control(int x,int y,int width,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) {
         if (composingActions) { x=actionLeft; y=actionTop; width=actionWidth; actionTop+=CONTROL+4; }
-        Button button=addRenderableWidget(new RoyalButton(x,y,width,label,b -> action.run(),style).royal());
+        Button button=addRenderableWidget(new RoyalButton(x,y,width,label,b -> action.run(),style));
         availability.add(() -> button.active=enabled.getAsBoolean()); return button;
     }
     private Button control(int x,int y,int width,Component label,Runnable action,BooleanSupplier enabled) { return control(x,y,width,label,action,enabled,ButtonStyle.NORMAL); }
@@ -66,7 +66,7 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
         sections(bounds.left(),bounds.y()+43,content,tab,Tab.values(),
                 value -> message("tab."+value.name().toLowerCase(Locale.ROOT)),
                 value -> { tab=value; selected=null; offset=0; page=0; read(); },
-                button -> { addRenderableWidget(button.royal()); availability.add(() -> button.active=!busy()&&confirmation==null); },
+                button -> { addRenderableWidget(button); availability.add(() -> button.active=!busy()&&confirmation==null); },
                 () -> !busy()&&confirmation==null);
         int searchWidth=Math.max(48,content-76-GAP);
         search=addRenderableWidget(field(font,bounds.left(),bounds.y()+69,searchWidth,message("search")));

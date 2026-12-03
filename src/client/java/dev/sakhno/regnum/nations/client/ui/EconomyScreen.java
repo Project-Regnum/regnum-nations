@@ -147,7 +147,7 @@ public final class EconomyScreen extends RoyalScreen {
     }
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, BACKGROUND);
-        frame(g, font, title, bounds.x(), bounds.y(), bounds.width(), bounds.height());
+        RoyalGraphics.folio(g,font,bounds,title,RoyalGraphics.Icon.TREASURY,RoyalGraphics.Scene.DIPLOMACY,bounds.contentWidth());
         if (context != null) {
             NationsIdentity.draw(g, font, context.entity(), bounds.left(), bounds.y() + 41, bounds.contentWidth());
             g.drawString(font, ellipsize(font, message("role", message("role." + context.role().toLowerCase(Locale.ROOT))), bounds.contentWidth()-34), bounds.left()+34, bounds.y()+69, MUTED, false);

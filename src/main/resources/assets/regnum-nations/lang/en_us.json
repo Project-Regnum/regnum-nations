@@ -1125,5 +1125,8 @@
   "royal_ui.regnum-nations.siege_defence": "Defence %s/%s",
   "royal_ui.regnum-nations.territorial_record": "Territory",
   "royal_ui.regnum-nations.border_disputes": "Borders %s · disputes %s",
-  "royal_ui.regnum-nations.claims_disputes": "Claims %s · disputes %s"
+  "royal_ui.regnum-nations.claims_disputes": "Claims %s · disputes %s",
+  "royal_ui.regnum-nations.truce": "Truce",
+  "royal_ui.regnum-nations.truce_until": "Truce until %s",
+  "royal_ui.regnum-nations.occupied": "Occupied"
 }

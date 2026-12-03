@@ -91,7 +91,10 @@ public final class GovernanceScreen extends RoyalScreen {
         int colWidth=wide?(b.contentWidth()-GAP)/2:b.contentWidth();
         for (int i=offset;i<Math.min(page.rows().size(),offset+capacity);i++) {
             var row=page.rows().get(i);
-            int local=i-offset, x=b.left()+(local/count)*(colWidth+GAP), y=top+(local%count)*rowHeight;
+            int local=i-offset;
+            int column=wide && charter==Charter.REPUBLIC?local%2:local/count;
+            int vertical=wide && charter==Charter.REPUBLIC?local/2:local%count;
+            int x=b.left()+column*(colWidth+GAP), y=top+vertical*rowHeight;
             if (row.command().isEmpty()) records.add(new Record(row,x,y,colWidth,rowHeight-3));
             else addRenderableWidget(new RoyalAction(x,y,colWidth,rowHeight-3,row.label(),rowIcon(key(row.label())),
                     RoyalAction.Style.SECONDARY,null,() -> select(row)));
@@ -174,6 +177,19 @@ public final class GovernanceScreen extends RoyalScreen {
         if(editing!=null) { editing=null; rebuildWidgets(); }
         else minecraft.setScreen(parent);
     }
+    private static int electionPhase(Component label) {
+        if (!(label.getContents() instanceof TranslatableContents translated)
+                || !(key(label).equals("stage")||key(label).equals("election_phase"))
+                || translated.getArgs().length==0 || !(translated.getArgs()[0] instanceof Component phase)) return -1;
+        return switch (key(phase)) {
+            case "scheduled" -> 0;
+            case "nominations" -> 1;
+            case "voting" -> 2;
+            case "counting", "completed" -> 3;
+            default -> -1;
+        };
+    }
+
     @Override public Component getNarrationMessage() {
         var narration=title.copy();
         for (var record : records) narration.append(". ").append(record.row().label());
@@ -191,10 +207,18 @@ public final class GovernanceScreen extends RoyalScreen {
             RoyalGraphics.panel(g,record.x(),record.y(),record.width(),record.height());
             RoyalGraphics.icon(g,rowIcon(key),record.x()+7,record.y()+5,16);
             var lines=font.split(label,record.width()-34);
-            int rowY=record.y()+(lines.size()==1?9:4);
+            int phase=charter==Charter.REPUBLIC?electionPhase(label):-1;
+            int rowY=record.y()+(lines.size()==1&&phase<0?9:4);
             for (var line : lines.subList(0,Math.min(2,lines.size()))) {
                 g.drawString(font,line,record.x()+27,rowY,emphasis?RoyalGraphics.GOLD:RoyalGraphics.INK,false);
                 rowY+=10;
+            }
+            if (phase>=0) {
+                int trackWidth=Math.min(62,record.width()-38);
+                int step=trackWidth/4;
+                for (int part=0;part<4;part++) g.fill(record.x()+27+part*step,record.y()+23,
+                        record.x()+27+(part+1)*step-2,record.y()+25,
+                        part<phase?RoyalGraphics.GREEN:part==phase?RoyalGraphics.GOLD:RoyalGraphics.RULE);
             }
         }
         if (sentAt!=0||timedOut)

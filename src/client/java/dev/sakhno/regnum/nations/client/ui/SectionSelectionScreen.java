@@ -30,9 +30,11 @@ final class SectionSelectionScreen extends RoyalScreen {
         }
         addRenderableWidget(new RoyalButton(bounds.left(),bounds.footerY(),70,text("back"),b -> onClose()));
         if (labels.size()>capacity) {
-            var previous=addRenderableWidget(new RoyalButton(bounds.right()-86,bounds.footerY(),40,Component.literal("←"),b -> { page--; rebuildWidgets(); }));
+            var previous=addRenderableWidget(new RoyalAction(bounds.right()-64,bounds.footerY(),27,CONTROL,text("back"),RoyalGraphics.Icon.BACK,
+                    RoyalAction.Style.ICON,null,() -> { page--; rebuildWidgets(); }));
             previous.active=page>0;
-            var next=addRenderableWidget(new RoyalButton(bounds.right()-40,bounds.footerY(),40,Component.literal("→"),b -> { page++; rebuildWidgets(); }));
+            var next=addRenderableWidget(new RoyalAction(bounds.right()-27,bounds.footerY(),27,CONTROL,RoyalGraphics.text("next_records"),RoyalGraphics.Icon.NEXT,
+                    RoyalAction.Style.ICON,null,() -> { page++; rebuildWidgets(); }));
             next.active=(page+1)*capacity<labels.size();
         }
     }
@@ -43,7 +45,8 @@ final class SectionSelectionScreen extends RoyalScreen {
     }
     @Override public void onClose() { minecraft.setScreen(parent); }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        g.fill(0,0,width,height,OVERLAY); frame(g,font,title,bounds.x(),bounds.y(),bounds.width(),bounds.height());
+        g.fill(0,0,width,height,OVERLAY);
+        RoyalGraphics.folio(g,font,bounds,title,RoyalGraphics.Icon.MAP,RoyalGraphics.Scene.ATLAS,bounds.contentWidth());
         super.render(g,mx,my,delta);
     }
 }

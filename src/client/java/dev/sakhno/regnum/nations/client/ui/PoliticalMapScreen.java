@@ -134,7 +134,6 @@ public final class PoliticalMapScreen extends RoyalScreen {
         updateContext();
         addRenderableWidget(new RoyalControlButton(width-MARGIN-CONTROL,MARGIN,CONTROL,text("back"),Icon.CLOSE,true,b -> onClose()))
                 .setTooltip(Tooltip.create(text("back")));
-        for (var widget : children()) if (widget instanceof RoyalButton button) button.royal();
         setInitialFocus(canvas);
         if (requested==0&&snapshot==null&&!refreshDue) request();
         if (!selected && minecraft.player != null && minecraft.level != null) {
@@ -451,7 +450,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
         int scaleX=width-MARGIN-CONTROL-GAP-font.width(scale),titleX=MARGIN+23;
         RoyalGraphics.icon(g,RoyalGraphics.Icon.MAP,12,5,17);
         g.drawString(font,ellipsize(font,title,scaleX-GAP-titleX),titleX,10,AtlasGraphics.LIGHT,false);
-        AtlasGraphics.divider(g,MARGIN+4,top-MARGIN,width-(MARGIN+4)*2);
+        RoyalGraphics.divider(g,MARGIN+4,top-MARGIN,width-(MARGIN+4)*2);
         if (minecraft.player==null || minecraft.level==null) return;
         var pos=minecraft.player.chunkPosition();
         g.drawString(font,ellipsize(font,dimensionName().copy().append(" / ").append(text("position",pos.x,pos.z)),headerTextWidth),MARGIN*2,25,MUTED,false);

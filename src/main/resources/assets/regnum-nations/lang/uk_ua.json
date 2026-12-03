@@ -1125,5 +1125,8 @@
   "royal_ui.regnum-nations.siege_defence": "Оборона %s/%s",
   "royal_ui.regnum-nations.territorial_record": "Територія",
   "royal_ui.regnum-nations.border_disputes": "Межі %s · спори %s",
-  "royal_ui.regnum-nations.claims_disputes": "Чанки %s · спори %s"
+  "royal_ui.regnum-nations.claims_disputes": "Чанки %s · спори %s",
+  "royal_ui.regnum-nations.truce": "Перемир’я",
+  "royal_ui.regnum-nations.truce_until": "Перемир’я до %s",
+  "royal_ui.regnum-nations.occupied": "Окуповано"
 }

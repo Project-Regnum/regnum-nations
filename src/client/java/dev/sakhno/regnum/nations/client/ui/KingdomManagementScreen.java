@@ -47,7 +47,6 @@ public final class KingdomManagementScreen extends RoyalScreen {
             atlas=new KingdomAtlasView(font,width,height,state,expandedAtlasRecord,this::request,this::onClose,this::relocate,() -> minecraft.setScreen(new KingdomAdministrationScreen(this)),() -> minecraft.setScreen(new DiplomacyScreen(this)),this::navigate,
                     () -> { expandedAtlasRecord=!expandedAtlasRecord; rebuildWidgets(); if (atlas.disclosure!=null) setInitialFocus(atlas.disclosure); },requested!=0,failed);
             for (AbstractWidget widget:atlas.widgets()) {
-                if (widget instanceof RoyalButton button) button.royal();
                 addRenderableWidget(widget);
             }
             refresh=atlas.refresh; readout=atlas.record;
@@ -57,7 +56,6 @@ public final class KingdomManagementScreen extends RoyalScreen {
                     () -> minecraft.setScreen(new CitizenManagementScreen(this)),this::navigate,
                     () -> { expandedCityRecord=!expandedCityRecord; rebuildWidgets(); if (civic.disclosure!=null) setInitialFocus(civic.disclosure); },requested!=0,failed);
             for (AbstractWidget widget:civic.widgets()) {
-                if (widget instanceof RoyalButton button) button.royal();
                 addRenderableWidget(widget);
             }
             refresh=civic.refresh; readout=civic.record;

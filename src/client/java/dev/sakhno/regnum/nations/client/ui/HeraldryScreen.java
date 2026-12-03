@@ -141,12 +141,13 @@ public final class HeraldryScreen extends RoyalScreen {
     @Override public void onClose() { minecraft.setScreen(parent); }
     @Override public Component getNarrationMessage() { return title.copy().append(". ").append(state==null?Component.empty():Component.literal(state.name())).append(". ").append(feedback).append(". ").append(draft!=null&&draft.tinctureWarning()?message("warning"):message("contrast")); }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        g.fill(0,0,width,height,BACKGROUND); AtlasGraphics.folio(g,bounds.x(),bounds.y(),bounds.width(),bounds.height());
-        heading(g,font,state==null?title:message("armorial",state.name()),bounds.left(),bounds.y()+12,bounds.contentWidth());
+        g.fill(0,0,width,height,BACKGROUND);
+        RoyalGraphics.folio(g,font,bounds,state==null?title:message("armorial",state.name()),
+                RoyalGraphics.Icon.SHIELD,RoyalGraphics.Scene.COURT,bounds.contentWidth());
         int preview=Math.min(150,Math.max(70,bounds.contentWidth()/3)),h=Math.min(preview*5/4,bounds.footerY()-CONTROL-GAP-(bounds.y()+61)-16);
         if (draft!=null) {
             int px=bounds.left()+(preview-h*4/5)/2,py=bounds.y()+61;
-            g.fill(px-3,py-3,px+h*4/5+3,py+h+3,AtlasGraphics.SHADOW);
+            RoyalGraphics.panel(g,px-6,py-6,h*4/5+12,h+12);
             HeraldryTextures.draw(g,draft,px,py,h*4/5,h);
         }
         int feedbackY=bounds.footerY()-CONTROL-GAP-12;

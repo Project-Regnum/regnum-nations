@@ -38,7 +38,7 @@ public final class WarfareScreen extends RoyalScreen {
     private static String key(Enum<?> e) { return e.name().toLowerCase(Locale.ROOT); }
     private boolean busy() { return sent!=0||pendingRead; }
     private void button(int x,int y,int w,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) {
-        Button button=addRenderableWidget(new RoyalButton(x,y,w,label,b -> action.run(),style).royal());
+        Button button=addRenderableWidget(new RoyalButton(x,y,w,label,b -> action.run(),style));
         availability.add(() -> button.active=enabled.getAsBoolean());
     }
     @Override protected void init() {
@@ -49,7 +49,7 @@ public final class WarfareScreen extends RoyalScreen {
         sections(bounds.left(),bounds.y()+36,w,tab,declaresWar?new Tab[]{Tab.DECLARATION}
                         :Arrays.stream(Tab.values()).filter(value -> value!=Tab.DECLARATION).toArray(Tab[]::new),value -> message("tab."+key(value)),
                 value -> { tab=value; page=offset=0; selected=null; read(); },
-                control -> { addRenderableWidget(control.royal()); availability.add(() -> control.active=!busy()); },() -> !busy());
+                control -> { addRenderableWidget(control); availability.add(() -> control.active=!busy()); },() -> !busy());
         contentTop=bounds.y()+78; actionsTop=bounds.footerY()-2*(CONTROL+GAP);
         int top=contentTop, actionsY=actionsTop;
         showControl=selected!=null && (selected.state()==State.PREPARING||selected.state()==State.ACTIVE);
@@ -78,6 +78,7 @@ public final class WarfareScreen extends RoyalScreen {
                 Component title=tab==Tab.WARS||tab==Tab.PEACE
                         ? message("war_row",entry.attackerName(),entry.defenderName()) : Component.literal(entry.cityName());
                 Component status=entry.offer()!=null?RoyalGraphics.text("peace_terms")
+                        :entry.pendingConquest()?RoyalGraphics.text("occupied")
                         :entry.state()==null?message("eligible"):message("state."+key(entry.state()));
                 var row=addRenderableWidget(table.row(i-offset,recordIcon(),List.of(new RoyalTable.Cell(title,RoyalGraphics.INK,false),
                         new RoyalTable.Cell(status,entry.state()==State.ACTIVE?RoyalGraphics.RED:RoyalGraphics.GOLD,true)),

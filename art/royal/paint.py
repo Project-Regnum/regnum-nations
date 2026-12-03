@@ -29,8 +29,11 @@ def icon(palette, shapes):
 # Order follows RoyalGraphics.Icon.
 ICONS = [
     (GOLD, [(0,"15 36 58 77 66 85 a8 d5 e5 cb ce 3e 3b"),(2,"25 58 85 b8 e5 cb 4b"),(3,"66 85 97"),(1,"4b cb cc 4c"),(3,"4c cc"),(2,"4e ce"),(3,"84")]),  # crown
-    (STONE, [(0,"13 53 56 a6 a3 e3 ee 1e"),(2,"24 34 35 45 44 54 58 a8 a4 b4 b5 c5 c4 d4 dd 2d"),(1,"29 d9 dd 2d"),(3,"28 d8"),(0,"6d 6a 79 89 9a 9d"),(3,"26 46"),(3,"b6 d6")]),  # gate
-    (BLUE, [(0,"17 36 56 76 d6 e8 ed 1d"),(2,"28 36 46 57 59 4a 3a 29"),(3,"37 47"),(2,"68 76 86 97 99 8a 7a 69"),(3,"77 87"),(2,"a8 b6 c6 d7 d9 ca ba a9"),(1,"2d 2c 4a 5a 7b 9a aa ca dd"),(3,"7b 8b ad 5d")]), # people
+    (STONE, [(0,"12 52 56 a6 a2 e2 ee 1e"),(2,"23 33 34 44 43 53 57 a7 a3 b3 b4 c4 c3 d3 dd 2d"),(1,"29 d9 dd 2d"),
+              (3,"25 55"),(3,"a5 d5"),(3,"28 d8"),(0,"6d 6a 79 89 9a 9d"),(1,"79 89 9a 9b 8a 7a 6b 6a"),
+              (3,"3b 4b"),(3,"bb cb")]),  # gate
+    (BLUE, [(0,"14 52 6a 84 c2 e6 ee 1e"),(2,"24 43 54 56 47 36"),(3,"34 44"),(2,"a5 b3 c3 d5 c7 b7"),(3,"b4 c4"),
+             (1,"1d 2a 47 58 69 ac b8 c8 da ed"),(3,"64 73 93 a4 a7 97 88 78 67"),(2,"6a 87 9a bd 4d"),(3,"7a 9a")]), # people
     (GOLD, [(0,"16 82 e6 e8 d8 dd ee 1e 2d 28 18"),(2,"26 82 d6"),(3,"47 b7"),(2,"39 49 4c 3c"),(2,"79 89 8c 7c"),(2,"b9 c9 cc bc"),(3,"2d dd"),(1,"2e de")]),  # government
     (GOLD, [(0,"24 d4 e5 e8 c8 cc bd 3d 2c"),(3,"35 d5 c7 cc 4c 4a 3a"),(1,"54 b4"),(1,"46 a6"),(1,"48 98"),(1,"4a 7a"),(1,"9a aa bb bc ad 9d 8c 8b"),(2,"9b ab ac 9c")]),  # treaty
     (STONE, [(0,"12 32 c9 e8 e9 ca dc cd bc ba 9c 9e 8e 8d 23"),(0,"d2 e2 dd bd ba 77 3b 2c 1c 1a 38 49"),(3,"22 42 c9 b9 33"),(2,"d2 e2 d5 6b 5a"),(3,"d3 7a"),(1,"29 5c"),(3,"19 4c"),(1,"a9 de"),(2,"b9 db")]),  # crossed swords

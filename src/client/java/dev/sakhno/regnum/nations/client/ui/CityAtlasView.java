@@ -112,7 +112,7 @@ final class CityAtlasView {
         g.drawString(font,displayName,0,0,INK,false); g.pose().popPose();
         g.drawString(font,displayOwner,textX,y+78,INK,false);
         g.drawString(font,displayAffiliation,textX,y+91,MUTED,false);
-        AtlasGraphics.divider(g,x+pad,y+105,width-pad*2);
+        RoyalGraphics.divider(g,x+pad,y+105,width-pad*2);
         if (!territories&&city!=null&&!expanded) {
             int left=bounds.left(), cardWidth=column-GAP/2, right=bounds.right()-cardWidth;
             RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.LAND,text("atlas_claimed_chunks"),

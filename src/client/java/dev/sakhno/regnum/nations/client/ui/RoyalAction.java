@@ -61,7 +61,14 @@ class RoyalAction extends Button {
             int iconSize = style == Style.NAVIGATION && w < 110 ? 12 : 16;
             if (icon != null) icon(g, icon, x + 5, middle - iconSize / 2, iconSize);
             int left = icon == null ? 7 : iconSize + 8;
-            line(g, font, getMessage(), x + left, middle - 4, w - left - 5, color);
+            int available = w - left - 5;
+            if (h >= 26 && font.width(getMessage()) > available) {
+                var lines=font.split(getMessage(),available);
+                if (lines.size()==2) {
+                    g.drawString(font,lines.get(0),x+left,middle-9,color,false);
+                    g.drawString(font,lines.get(1),x+left,middle+1,color,false);
+                } else line(g,font,getMessage(),x+left,middle-4,available,color);
+            } else line(g, font, getMessage(), x + left, middle - 4, available, color);
         }
     }
 

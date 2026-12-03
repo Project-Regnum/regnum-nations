@@ -35,9 +35,9 @@ public final class NationsConfirmationScreen extends RoyalScreen {
                 Component.translatable("economy.regnum-nations.confirm"), b -> {
                     if (submitted) return;
                     submitted = true; b.active = false; minecraft.setScreen(parent); confirmed.run();
-                }, destructive ? ButtonStyle.DANGER : ButtonStyle.PRIMARY).royal());
+                }, destructive ? ButtonStyle.DANGER : ButtonStyle.PRIMARY));
         confirm.active = !submitted;
-        var cancel = addRenderableWidget(new RoyalButton(bounds.left() + w + GAP, bounds.footerY(), w, text("cancel"), b -> onClose()).royal());
+        var cancel = addRenderableWidget(new RoyalButton(bounds.left() + w + GAP, bounds.footerY(), w, text("cancel"), b -> onClose()));
         setInitialFocus(cancel);
     }
     @Override public void onClose() { minecraft.setScreen(parent); }

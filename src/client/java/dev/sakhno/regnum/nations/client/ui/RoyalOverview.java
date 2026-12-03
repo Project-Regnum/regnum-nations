@@ -70,10 +70,10 @@ final class RoyalOverview {
         field(Icon.LAND, "land", text(claims == 1 ? "one_chunk" : "chunks", number(claims)));
         field(Icon.CITY, "cities", details == null ? unknown : number(details.cities()));
         field(Icon.PEOPLE, "population", details == null ? unknown : number(details.citizens()));
-        field(Icon.STANDARD, realm == null ? "allegiance" : "member_city", realm == null ? text("independent") : Component.literal(city.name()));
+        field(Icon.STANDARD, realm == null ? "allegiance" : shortRecord ? "city" : "member_city", realm == null ? text("independent") : Component.literal(city.name()));
         boolean knownWar = own && details != null;
         boolean atWar = knownWar && details.wars() > 0;
-        dossier.add(new Field(atWar ? Icon.WAR : Icon.PEACE, text("political_status"), knownWar ? text(atWar ? "at_war" : "at_peace") : unknown,
+        dossier.add(new Field(atWar ? Icon.WAR : Icon.PEACE, text(shortRecord ? "presence" : "political_status"), knownWar ? text(atWar ? "at_war" : "at_peace") : unknown,
                 !knownWar ? MUTED : atWar ? RED : GREEN));
 
         if (knownWar) {

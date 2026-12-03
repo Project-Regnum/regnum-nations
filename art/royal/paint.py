@@ -58,6 +58,7 @@ ICONS = [
     (RED, [(0,"13 53 56 a6 a3 e3 ee 1e"),(2,"24 44 48 b8 b4 d4 dd 2d"),(3,"29 d9"),(1,"2a da"),(0,"6d 6b 9b 9d")]), # siege
     (GOLD, [(0,"17 35 55 76 a4 c5 e8 bc 9d 7c 5c"),(2,"28 46 57 76 a5 c6 d8 ba 9b 7b 5a"),(3,"65 86 a6 85"),(1,"68 88 aa"),(3,"5b 8c")]), # alliance
     (RED, [(0,"61 91 de 1e"),(2,"72 82 cd 2d"),(3,"76 86 88 78"),(3,"7a 8a")]), # alert
+    (BLUE, [(0,"15 81 e5 ea 8e 1a"),(2,"25 81 d5 89"),(3,"25 81 95 88"),(1,"29 89 d5 da 8d 3a")]), # layers
 ]
 atlas = Image.new("RGBA", (128, 64))
 for index, (palette, shapes) in enumerate(ICONS):
@@ -146,3 +147,10 @@ if (SOURCE / "chapters.png").exists():
     for row, name in enumerate(("registry", "diplomacy", "war")):
         crop = art.crop((0, row*art.height//3, art.width, (row+1)*art.height//3))
         crop.resize((384, 128), Image.Resampling.BOX).save(OUTPUT / f"{name}.png")
+
+gauge = Image.new("RGB", (8, 4))
+draw = ImageDraw.Draw(gauge)
+for y, colors in enumerate(("#f0ab88", "#ac534e", "#b9e2ab", "#659779")):
+    draw.line((0, y, 7, y), colors)
+    draw.point((7, y), "#293539")
+gauge.save(OUTPUT / "gauge.png")

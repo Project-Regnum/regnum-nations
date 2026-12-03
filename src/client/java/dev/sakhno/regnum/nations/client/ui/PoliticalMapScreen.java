@@ -20,7 +20,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class PoliticalMapScreen extends RoyalScreen {
-    private static final int MAP_TOP=48,MAP_BOTTOM=60,LEGEND_ROW=16;
+    private static final int MAP_TOP=44,MAP_BOTTOM=63,LEGEND_ROW=16;
     private final KingdomManagementScreen parent;
     private final net.minecraft.client.gui.screens.Screen returnTo;
     private boolean manageMode;
@@ -72,7 +72,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
     private static Component text(String key, Object... args) { return Component.translatable("map.regnum-nations." + key, args); }
     @Override protected void init() {
         panning = false;
-        int legendColumn=Math.clamp(width/5,76,112);
+        int legendColumn=Math.clamp(width/5,69,116);
         right=width-legendColumn-MARGIN-GAP; bottom=height-MAP_BOTTOM;
         legendX=right+GAP*2; legendWidth=width-MARGIN-legendX;
         legendListY=top+GAP*2+LINE; legendKeyY=bottom-MARGIN-LEGEND_KEYS.length*(LINE+2);
@@ -134,6 +134,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
         updateContext();
         addRenderableWidget(new RoyalControlButton(width-MARGIN-CONTROL,MARGIN,CONTROL,text("back"),Icon.CLOSE,true,b -> onClose()))
                 .setTooltip(Tooltip.create(text("back")));
+        for (var widget : children()) if (widget instanceof RoyalButton button) button.royal();
         setInitialFocus(canvas);
         if (requested==0&&snapshot==null&&!refreshDue) request();
         if (!selected && minecraft.player != null && minecraft.level != null) {
@@ -442,10 +443,13 @@ public final class PoliticalMapScreen extends RoyalScreen {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         g.fill(0,0,width,height,BACKGROUND);
-        AtlasGraphics.folio(g,0,0,width,height);
+        RoyalGraphics.surface(g,0,0,width,height,RoyalGraphics.Scene.ATLAS);
+        RoyalGraphics.panel(g,right+4,top-2,width-right-8,bottom-top+4);
+        RoyalGraphics.panel(g,MARGIN-4,inspectorY-3,width-MARGIN*2+8,29);
+        RoyalGraphics.panel(g,MARGIN-4,toolbarY-3,width-MARGIN*2+8,CONTROL+7);
         Component scale=text("scale",(int)Math.round(zoom));
         int scaleX=width-MARGIN-CONTROL-GAP-font.width(scale),titleX=MARGIN+23;
-        AtlasGraphics.mark(g,13,9,false);
+        RoyalGraphics.icon(g,RoyalGraphics.Icon.MAP,12,5,17);
         g.drawString(font,ellipsize(font,title,scaleX-GAP-titleX),titleX,10,AtlasGraphics.LIGHT,false);
         AtlasGraphics.divider(g,MARGIN+4,top-MARGIN,width-(MARGIN+4)*2);
         if (minecraft.player==null || minecraft.level==null) return;
@@ -541,12 +545,14 @@ public final class PoliticalMapScreen extends RoyalScreen {
         g.fill(right-15,top+5,right-14,top+17,AtlasGraphics.BRASS);
         g.fill(right-17,top+7,right-12,top+9,AtlasGraphics.BRASS);
         g.drawString(font,text("north"),right-31,top+5,INK,false);
-        heading(g,font,text("legend"),legendX,top+GAP,legendWidth);
+        RoyalGraphics.line(g,font,text("legend"),legendX+16,top+GAP,legendWidth-16,RoyalGraphics.GOLD);
+        RoyalGraphics.icon(g,RoyalGraphics.Icon.STANDARD,legendX,top+3,12);
         int y=legendListY,capacity=Math.max(0,(legendKeyY-GAP-legendListY)/LEGEND_ROW);
         if (legendEntries.size()>capacity && capacity>1) capacity--;
         legendOffset=Math.clamp(legendOffset,0,Math.max(0,legendEntries.size()-Math.max(1,capacity)));
         for (int i=legendOffset;i<legendEntries.size()&&i<legendOffset+capacity;i++) {
             Cell c=legendEntries.get(i);
+            g.fill(legendX-3,y-2,width-MARGIN,y+12,0x70253238);
             g.fill(legendX,y,legendX+9,y+9,BORDER); g.fill(legendX+1,y+1,legendX+8,y+8,subdued(c.color()));
             // A square denotes a sovereign kingdom; a notch denotes an independent city-state.
             if (c.sovereign()==null) g.fill(legendX+3,y,legendX+6,y+2,INK);
@@ -601,7 +607,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
             }
             if (Math.abs(mx-px)<=6 && Math.abs(my-pz)<=6) atlasTooltip(g,text("you"),mx,my);
         }
-        if (mx>=MARGIN && mx<width-MARGIN && my>=inspectorY && my<toolbarY && (!manageMode || mx<territoryAction.getX())) {
+        if (mx>=MARGIN && mx<MARGIN+GAP+17 && my>=inspectorY && my<toolbarY) {
             atlasTooltip(g,inspectorTooltip(),mx,my);
         }
         if (mx>=legendX && mx<width-MARGIN && my>=legendListY && my<legendListY+capacity*LEGEND_ROW) {
@@ -745,20 +751,27 @@ public final class PoliticalMapScreen extends RoyalScreen {
         return line.copy().append("\n").append(selectionMessage()).append("\n\n").append(KingdomUi.text("map_keyboard"));
     }
     private void renderSelection(GuiGraphics g) {
-        int inspectorX=MARGIN+GAP;
-        AtlasGraphics.divider(g,MARGIN+4,inspectorY-4,width-(MARGIN+4)*2);
-        Component line=selected?KingdomUi.text("chunk_owner",selectedX,selectedZ,selectedOwner()):KingdomUi.text("select_chunk");
-        int lineWidth=selectedContext.visible?selectedContext.getX()-GAP-inspectorX
-                :manageMode?territoryAction.getX()-GAP-inspectorX:width-inspectorX*2-16;
-        g.drawString(font,ellipsize(font,line,lineWidth),inspectorX,inspectorY+4,INK,false);
-        Component political=details==null?selectedOwner():details.owner().isEmpty()?Component.empty():details.sovereign()==null?KingdomUi.text("independent_city"):
-                KingdomUi.text("sovereign_kingdom",details.politicalName());
+        int gx=MARGIN+GAP;
+        int lineWidth=selectedContext.visible?selectedContext.getX()-GAP-gx
+                :manageMode?territoryAction.getX()-GAP-gx:width-gx*2-16;
         var marker=selectedMilitary();
+        RoyalGraphics.icon(g,marker!=null&&layer==3?RoyalGraphics.Icon.WAR:RoyalGraphics.Icon.LAND,gx,inspectorY+3,16);
+        if (!selected) {
+            RoyalGraphics.line(g,font,KingdomUi.text("select_chunk"),gx+21,inspectorY+6,lineWidth-21,RoyalGraphics.INK);
+            return;
+        }
+        int bodyX=gx+21;
+        Component coord=text("position",selectedX,selectedZ);
+        int coordWidth=Math.min(font.width(coord)+8,Math.min(108,lineWidth/2));
+        Component owner=selectedOwner();
+        RoyalGraphics.line(g,font,owner,bodyX,inspectorY+3,lineWidth-21-coordWidth,RoyalGraphics.INK);
+        RoyalGraphics.line(g,font,coord,gx+lineWidth-coordWidth,inspectorY+3,coordWidth,RoyalGraphics.GOLD);
+        Component political=details==null||details.owner().isEmpty()?Component.empty():details.sovereign()==null
+                ?KingdomUi.text("independent_city"):KingdomUi.text("sovereign_kingdom",details.politicalName());
         if (layer==3&&marker!=null) political=text("military."+marker.status().name().toLowerCase(Locale.ROOT),marker.attacker());
-        // Feedback stays visible; instructions and action restrictions are available on hover and via narration.
         boolean hasFeedback=!feedback.getString().isEmpty();
-        g.drawString(font,ellipsize(font,hasFeedback?feedback:political,lineWidth),inspectorX,inspectorY+4+LINE,hasFeedback?(actionFailed?ERROR:GOLD):MUTED,false);
-        if (!manageMode) g.drawString(font,"?",width-MARGIN-10,inspectorY+4,AtlasGraphics.BRASS,false);
+        RoyalGraphics.line(g,font,hasFeedback?feedback:political,bodyX,inspectorY+14,lineWidth-21,
+                hasFeedback?(actionFailed?RoyalGraphics.RED:RoyalGraphics.GOLD):RoyalGraphics.MUTED);
     }
     private final class MapCanvas extends AbstractWidget {
         MapCanvas() { super(8,top,right-8,bottom-top,KingdomUi.text("map_keyboard")); }

@@ -25,6 +25,7 @@ public final class TerritoryScreen extends RoyalScreen {
     private boolean initial=true,queued,invalidated,failed;
     private long sent;
     private FolioBounds bounds;
+    private RoyalTable table;
     private Component feedback=text("loading");
     private final List<Runnable> availability=new ArrayList<>();
     public TerritoryScreen(Screen parent) { super(message("title")); this.parent=parent; }
@@ -33,19 +34,19 @@ public final class TerritoryScreen extends RoyalScreen {
     private static String key(Enum<?> value) { return value.name().toLowerCase(Locale.ROOT); }
     private boolean busy() { return sent!=0||queued; }
     private void button(int x,int y,int w,int h,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) {
-        Button button=addRenderableWidget(new RoyalButton(x,y,w,label,b -> action.run(),style));
+        Button button=addRenderableWidget(new RoyalButton(x,y,w,label,b -> action.run(),style).royal());
         button.setHeight(h);
         button.setTooltip(null); availability.add(() -> button.active=enabled.getAsBoolean());
         if (label.equals(text("cancel"))) setInitialFocus(button);
     }
     private void button(int x,int y,int w,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) { button(x,y,w,CONTROL,label,action,enabled,style); }
     @Override protected void init() {
-        availability.clear(); bounds=folioBounds(width,height,680,380); int w=bounds.contentWidth();
+        availability.clear(); table=null; bounds=folioBounds(width,height,680,380); int w=bounds.contentWidth();
         button(bounds.right()-116,bounds.y()+8,116,message("map"),
                 () -> minecraft.setScreen(new PoliticalMapScreen(null,false,this)),() -> !busy()&&confirmation==null,ButtonStyle.PRIMARY);
         sections(bounds.left(),bounds.y()+48,w,tab,Tab.values(),value -> message("tab."+key(value)),value -> {
             tab=value; page=offset=0; selectedDemand=null; demand=null; confirmation=null; read();
-        },control -> { addRenderableWidget(control); availability.add(() -> control.active=!busy()&&confirmation==null&&(control.getMessage().equals(message("tab."+key(Tab.KINGDOM)))?state!=null&&state.kingdom()!=null:true)); },() -> !busy()&&confirmation==null);
+        },control -> { addRenderableWidget(control.royal()); availability.add(() -> control.active=!busy()&&confirmation==null&&(control.getMessage().equals(message("tab."+key(Tab.KINGDOM)))?state!=null&&state.kingdom()!=null:true)); },() -> !busy()&&confirmation==null);
         int top=bounds.y()+78,actionsY=bounds.footerY()-CONTROL-GAP,bodyHeight=Math.max(15,actionsY-top-GAP);
         if (confirmation!=null) {
             addRenderableWidget(paragraph(font,bounds.left(),top,w-GAP,bodyHeight,message("confirm_abandon",KingdomUi.dimension(dimension),x,z).copy().append("\n\n").append(details())));
@@ -57,33 +58,54 @@ public final class TerritoryScreen extends RoyalScreen {
             int size=Math.clamp(bodyHeight/7,8,20),grid=size*7,detailX=bounds.left()+grid+GAP;
             for (int i=0;i<state.cells().size();i++) {
                 Cell c=state.cells().get(i); boolean chosen=c.dimension().equals(dimension)&&c.x()==x&&c.z()==z;
-                String glyph=c.disputes()>0?"!":c.city()==null?(c.adjacent()?"+":"·"):Objects.equals(c.city(),state.city())?"◆":Objects.equals(c.kingdom(),state.kingdom())&&c.kingdom()!=null?"◇":"×";
-                if (minecraft.player!=null&&minecraft.level!=null&&c.dimension().equals(minecraft.level.dimension().location())&&c.x()==minecraft.player.chunkPosition().x&&c.z()==minecraft.player.chunkPosition().z) glyph="@";
+                var glyph=c.disputes()>0?RoyalGraphics.Icon.ALERT:c.city()==null
+                        ?(c.adjacent()?RoyalGraphics.Icon.ADD:RoyalGraphics.Icon.SOCKET)
+                        :Objects.equals(c.city(),state.city())?RoyalGraphics.Icon.CITY
+                        :Objects.equals(c.kingdom(),state.kingdom())&&c.kingdom()!=null?RoyalGraphics.Icon.CROWN:RoyalGraphics.Icon.SHIELD;
+                if (minecraft.player!=null&&minecraft.level!=null&&c.dimension().equals(minecraft.level.dimension().location())
+                        &&c.x()==minecraft.player.chunkPosition().x&&c.z()==minecraft.player.chunkPosition().z) glyph=RoyalGraphics.Icon.CITIZEN;
                 Button tile=addRenderableWidget(new TileButton(bounds.left()+i%7*size,top+i/7*size,size,c,glyph,chosen));
                 availability.add(() -> tile.active=!busy());
             }
             addRenderableWidget(paragraph(font,detailX,top,w-grid-GAP*2,bodyHeight,details()));
         } else if (state!=null) {
-            visible=Math.clamp((bodyHeight-CONTROL-GAP)/(CONTROL+2),1,PAGE_SIZE);
+            table=new RoyalTable(bounds.left(),top,w,List.of(RoyalGraphics.text("territorial_record"),
+                    RoyalGraphics.text("record_detail")),23,w/2,w);
+            visible=Math.clamp((bodyHeight-CONTROL-GAP-RoyalTable.HEADER)/RoyalTable.ROW,1,PAGE_SIZE);
             int total=tab==Tab.CITY?state.cells().size():tab==Tab.KINGDOM?state.cities().size():state.demands().size();
             offset=Math.clamp(offset,0,Math.max(0,total-1));
             for (int i=offset;i<Math.min(total,offset+visible);i++) {
-                int row=top+(i-offset)*(CONTROL+2);
+                Component label, detail;
+                Runnable open;
                 if (tab==Tab.CITY) {
                     Cell c=state.cells().get(i);
-                    button(bounds.left(),row,w,message("chunk_row",c.x(),c.z(),c.foreignEdges(),c.disputes()),() -> { tab=Tab.LOCAL; select(c); },() -> !busy(),ButtonStyle.NORMAL);
+                    label=Component.literal(c.x()+", "+c.z());
+                    detail=RoyalGraphics.text("border_disputes",c.foreignEdges(),c.disputes());
+                    open=() -> { tab=Tab.LOCAL; select(c); };
                 } else if (tab==Tab.KINGDOM) {
                     CityEntry c=state.cities().get(i);
-                    button(bounds.left(),row,w,message("city_row",c.name(),c.claims(),Math.max(0,state.limit()-c.claims()),c.borders(),c.disputes()),() -> { city=c.id(); tab=Tab.CITY; page=offset=0; read(); },() -> !busy(),ButtonStyle.NORMAL);
+                    label=Component.literal(c.name());
+                    detail=RoyalGraphics.text("claims_disputes",c.claims(),c.disputes());
+                    open=() -> { city=c.id(); tab=Tab.CITY; page=offset=0; read(); };
                 } else {
                     DemandEntry d=state.demands().get(i);
-                    button(bounds.left(),row,w,message("demand_row",d.claimantName(),d.ownerName(),d.territory().x(),d.territory().z()),() -> { selectedDemand=d; demand=d.id(); rebuildWidgets(); },() -> !busy(),ButtonStyle.NORMAL);
+                    label=Component.literal(d.claimantName()+" / "+d.ownerName());
+                    detail=Component.literal(d.territory().x()+", "+d.territory().z());
+                    open=() -> { selectedDemand=d; demand=d.id(); rebuildWidgets(); };
                 }
+                var row=addRenderableWidget(table.row(i-offset,tab==Tab.KINGDOM?RoyalGraphics.Icon.CITY:RoyalGraphics.Icon.LAND,
+                        List.of(new RoyalTable.Cell(label,RoyalGraphics.INK,false),
+                                new RoyalTable.Cell(detail,RoyalGraphics.MUTED,false)),open));
+                availability.add(() -> row.active=!busy());
             }
-            if (total==0) addRenderableWidget(paragraph(font,bounds.left(),top,w-GAP,Math.max(12,bodyHeight-CONTROL-GAP),message("empty")));
+            if (total==0) addRenderableWidget(paragraph(font,bounds.left()+4,table.bodyY()+3,w-GAP,Math.max(9,bodyHeight-CONTROL-GAP-RoyalTable.HEADER-3),message("empty")));
             int y=top+bodyHeight-CONTROL;
-            button(bounds.left(),y,54,Component.literal("←"),() -> turn(-1,total),() -> !busy()&&(page>0||offset>0),ButtonStyle.NORMAL);
-            button(bounds.right()-54,y,54,Component.literal("→"),() -> turn(1,total),() -> !busy()&&(offset+visible<total||(page+1)*PAGE_SIZE<state.matches()),ButtonStyle.NORMAL);
+            var prev=addRenderableWidget(new RoyalAction(bounds.left(),y,24,CONTROL,text("back"),RoyalGraphics.Icon.BACK,
+                    RoyalAction.Style.ICON,null,() -> turn(-1,total)));
+            var next=addRenderableWidget(new RoyalAction(bounds.right()-24,y,24,CONTROL,RoyalGraphics.text("next_records"),RoyalGraphics.Icon.NEXT,
+                    RoyalAction.Style.ICON,null,() -> turn(1,total)));
+            availability.add(() -> prev.active=!busy()&&(page>0||offset>0));
+            availability.add(() -> next.active=!busy()&&(offset+visible<total||(page+1)*PAGE_SIZE<state.matches()));
         }
         if (state==null&&confirmation==null&&selectedDemand==null) addRenderableWidget(paragraph(font,bounds.left(),top,w-GAP,bodyHeight,feedback));
         int half=(w-GAP)/2;
@@ -119,14 +141,14 @@ public final class TerritoryScreen extends RoyalScreen {
         if (initial) { initial=false; if (dimension==null) current(); read(); }
     }
     private final class TileButton extends RoyalButton {
-        private final String glyph;
-        TileButton(int x,int y,int size,Cell c,String glyph,boolean chosen) {
+        private final RoyalGraphics.Icon glyph;
+        TileButton(int x,int y,int size,Cell c,RoyalGraphics.Icon glyph,boolean chosen) {
             super(x,y,size,message("selection",KingdomUi.dimension(c.dimension()),c.x(),c.z(),message(c.city()==null?"wilderness":"city_territory"),c.cityName(),c.kingdomName(),c.foreignEdges(),c.disputes()),b -> select(c),c.disputes()>0?ButtonStyle.DANGER:chosen?ButtonStyle.PRIMARY:ButtonStyle.NORMAL);
             this.glyph=glyph; setHeight(size); selected(chosen); setTooltip(null);
         }
         @Override protected void renderContent(GuiGraphics g,int color,int offset) {
-            if (getWidth()<12) g.fill(getX()+3,getY()+3,getRight()-3,getBottom()-3,color);
-            else g.drawString(font,glyph,getX()+(getWidth()-font.width(glyph))/2+offset,getY()+(getHeight()-font.lineHeight)/2+offset,color,false);
+            int size=Math.min(16,getWidth()-2);
+            RoyalGraphics.icon(g,glyph,getX()+(getWidth()-size)/2+offset,getY()+(getHeight()-size)/2+offset,size);
         }
     }
     private boolean standing() { return minecraft.player!=null&&minecraft.level!=null&&minecraft.level.dimension().location().equals(dimension)&&minecraft.player.chunkPosition().x==x&&minecraft.player.chunkPosition().z==z; }
@@ -181,8 +203,11 @@ public final class TerritoryScreen extends RoyalScreen {
     }
     @Override public Component getNarrationMessage() { return title.copy().append(". ").append(feedback); }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        g.fill(0,0,width,height,BACKGROUND); AtlasGraphics.folio(g,bounds.x(),bounds.y(),bounds.width(),bounds.height());
-        heading(g,font,title,bounds.left(),bounds.y()+12,bounds.contentWidth()-124);
+        g.fill(0,0,width,height,BACKGROUND);
+        RoyalGraphics.folio(g,font,bounds,title,RoyalGraphics.Icon.LAND,RoyalGraphics.Scene.ATLAS,bounds.contentWidth()-124);
+        if (table!=null) table.header(g,font);
+        else if (state!=null) RoyalGraphics.panel(g,bounds.left()-3,bounds.y()+74,bounds.contentWidth()+6,
+                Math.max(17,bounds.footerY()-CONTROL-GAP-bounds.y()-77));
         Component summary=state==null?feedback:message("summary",state.cityName(),state.cityClaims(),state.limit(),Math.max(0,state.limit()-state.cityClaims()),state.kingdomName(),state.kingdomClaims());
         g.drawString(font,ellipsize(font,summary,bounds.contentWidth()),bounds.left(),bounds.y()+28,INK,false);
         g.drawString(font,ellipsize(font,feedback,bounds.contentWidth()),bounds.left(),bounds.y()+39,failed?ERROR:MUTED,false);

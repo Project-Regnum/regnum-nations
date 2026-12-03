@@ -1118,5 +1118,12 @@
   "royal_ui.regnum-nations.relation": "Diplomatic status",
   "royal_ui.regnum-nations.record_detail": "Record",
   "royal_ui.regnum-nations.treaty_review": "Review treaty",
-  "royal_ui.regnum-nations.next_records": "Next records"
+  "royal_ui.regnum-nations.next_records": "Next records",
+  "royal_ui.regnum-nations.military_record": "Campaign record",
+  "royal_ui.regnum-nations.peace_terms": "Peace terms",
+  "royal_ui.regnum-nations.siege_capture": "Capture %s/%s",
+  "royal_ui.regnum-nations.siege_defence": "Defence %s/%s",
+  "royal_ui.regnum-nations.territorial_record": "Territory",
+  "royal_ui.regnum-nations.border_disputes": "Borders %s · disputes %s",
+  "royal_ui.regnum-nations.claims_disputes": "Claims %s · disputes %s"
 }

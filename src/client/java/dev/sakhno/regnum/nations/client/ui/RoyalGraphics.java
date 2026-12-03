@@ -14,12 +14,13 @@ final class RoyalGraphics {
     static final int GREEN = 0xffadd7b1, RED = 0xffffa698, RULE = 0xff46514e;
     private static final ResourceLocation ICONS = texture("icons"), FRAMES = texture("frames");
     private static final ResourceLocation BROCADE = texture("brocade"), STANDARD = texture("standard");
+    private static final ResourceLocation GAUGE = texture("gauge");
     private static final int SLICE = 12;
 
     enum Icon {
         CROWN, CITY, PEOPLE, GOVERNMENT, TREATY, WAR, COINS, MAP, LAND, STANDARD,
         CITIZEN, SHIELD, SOCKET, REFRESH, BACK, CLOSE, SEARCH, NEXT, PEACE, BALLOT,
-        ADD, REMOVE, EDIT, CONFIRM, FILTER, COUNCIL, TREASURY, SIEGE, ALLIANCE, ALERT
+        ADD, REMOVE, EDIT, CONFIRM, FILTER, COUNCIL, TREASURY, SIEGE, ALLIANCE, ALERT, ATLAS_LAYER
     }
 
     enum Metal { FRAME, NORMAL, HOVER, PRESSED, SELECTED, DISABLED, DANGER, FOCUS }
@@ -183,6 +184,13 @@ final class RoyalGraphics {
         g.fill(right - w, y - 2, right, y + 10, 0xff243431);
         g.fill(right - w, y + 9, right, y + 10, 0xff4d6257);
         line(g, font, label, right - w + 5, y, w - 8, color);
+    }
+
+    static void progress(GuiGraphics g,int x,int y,int w,int value,int max,boolean defense) {
+        g.fill(x,y,x+w,y+4,0xff10191d);
+        int fill=max<=0?0:(int)Math.round((w-2)*Math.clamp((double)value/max,0,1));
+        for (int offset=0;offset<fill;offset+=8)
+            g.blit(GAUGE,x+1+offset,y+1,0f,defense?2f:0f,Math.min(8,fill-offset),2,8,4);
     }
 
     static void loading(GuiGraphics g, int x, int y) {

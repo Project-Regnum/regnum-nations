@@ -1118,5 +1118,12 @@
   "royal_ui.regnum-nations.relation": "Відносини",
   "royal_ui.regnum-nations.record_detail": "Запис",
   "royal_ui.regnum-nations.treaty_review": "Перевірка договору",
-  "royal_ui.regnum-nations.next_records": "Наступні записи"
+  "royal_ui.regnum-nations.next_records": "Наступні записи",
+  "royal_ui.regnum-nations.military_record": "Кампанія",
+  "royal_ui.regnum-nations.peace_terms": "Умови миру",
+  "royal_ui.regnum-nations.siege_capture": "Захоплення %s/%s",
+  "royal_ui.regnum-nations.siege_defence": "Оборона %s/%s",
+  "royal_ui.regnum-nations.territorial_record": "Територія",
+  "royal_ui.regnum-nations.border_disputes": "Межі %s · спори %s",
+  "royal_ui.regnum-nations.claims_disputes": "Чанки %s · спори %s"
 }

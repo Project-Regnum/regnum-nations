@@ -8,34 +8,20 @@ import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 /** Map icon/indicator content; all framing and interaction states belong to RoyalButton. */
 final class RoyalControlButton extends RoyalButton {
     enum Icon {
-        NONE(),
-        CROWN(".#...#...#.", ".##..#..##.", ".###.#.###.", ".#########.",
-                "..#######..", "..#.#.#.#..", "..#######..", "..#######.."),
-        REFRESH("..######...", ".##....##..", "##......##.", "##......##.", "##.....####",
-                "##......##.", "##.......#.", ".##........", "..##....##.", "...######.."),
-        LAYERS(".....#.....", "...#####...", ".#########.", "...#####...", ".....#.....",
-                "..#.....#..", "...#####...", ".....#.....", "..#.....#..", "...#####...", ".....#....."),
-        MINUS("...........", "...........", "...........", "...........", ".#########.", ".#########."),
-        PLUS("...........", "....##.....", "....##.....", "....##.....", ".#########.", ".#########.",
-                "....##.....", "....##.....", "....##....."),
-        CLOSE("...........", "...........", "..##...##..", "...##.##...", "....###....", ".....#.....",
-                "....###....", "...##.##...", "..##...##..");
+        NONE(null), CROWN(RoyalGraphics.Icon.CROWN), REFRESH(RoyalGraphics.Icon.REFRESH),
+        LAYERS(RoyalGraphics.Icon.ATLAS_LAYER), MINUS(RoyalGraphics.Icon.REMOVE), PLUS(RoyalGraphics.Icon.ADD),
+        CLOSE(RoyalGraphics.Icon.CLOSE);
 
-        private final String[] pixels;
-        Icon(String... pixels) { this.pixels=pixels; }
-        void draw(GuiGraphics g,int x,int y,int color) {
-            for (int row=0;row<pixels.length;row++) {
-                String line=pixels[row];
-                for (int column=0;column<line.length();column++) if (line.charAt(column)=='#')
-                    g.fill(x+column,y+row,x+column+1,y+row+1,color);
-            }
-        }
+        final RoyalGraphics.Icon glyph;
+        Icon(RoyalGraphics.Icon glyph) { this.glyph=glyph; }
     }
 
     private final Icon icon;
     private final boolean iconOnly;
     private int layerState=-1;
     private Component layerDescription=Component.empty();
+    private static final RoyalGraphics.Icon[] LAYERS={RoyalGraphics.Icon.MAP,RoyalGraphics.Icon.CROWN,
+            RoyalGraphics.Icon.LAND,RoyalGraphics.Icon.WAR};
 
     RoyalControlButton(int x,int y,int width,Component label,Icon icon,boolean iconOnly,OnPress press) {
         super(x,y,width,label,press);
@@ -49,11 +35,10 @@ final class RoyalControlButton extends RoyalButton {
         return layerState<0?message:message.append(". ").append(layerDescription);
     }
     @Override protected void renderContent(GuiGraphics g,int color,int offset) {
-        if (iconOnly) icon.draw(g,getX()+(getWidth()-ICON_SIZE)/2+offset,getY()+(getHeight()-ICON_SIZE)/2+offset,color);
-        else {
-            int left=renderLabel(g,color,offset,icon==Icon.NONE?0:ICON_SIZE+ICON_GAP);
-            if (icon!=Icon.NONE) icon.draw(g,left,getY()+(getHeight()-ICON_SIZE)/2+offset,color);
-        }
+        RoyalGraphics.Icon glyph=layerState<0?icon.glyph:LAYERS[layerState];
+        int size=iconOnly?16:14;
+        int left=iconOnly?getX()+(getWidth()-size)/2+offset:renderLabel(g,color,offset,glyph==null?0:size+ICON_GAP);
+        if (glyph!=null) RoyalGraphics.icon(g,glyph,left,getY()+(getHeight()-size)/2+offset,size);
     }
     @Override protected void renderIndicator(GuiGraphics g,int accent) {
         if (layerState>=0) {

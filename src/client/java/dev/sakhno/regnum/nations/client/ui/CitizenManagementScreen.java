@@ -9,13 +9,14 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 import static dev.sakhno.regnum.nations.networking.CitizenManagementPayloads.PAGE_SIZE;
+import dev.sakhno.regnum.nations.client.ui.RoyalAction.Style;
+import dev.sakhno.regnum.nations.client.ui.RoyalGraphics.Icon;
+import dev.sakhno.regnum.nations.client.ui.RoyalGraphics.Scene;
 
 /** Server snapshots drive availability; buttons submit UUIDs and never assign local membership or roles. */
 public final class CitizenManagementScreen extends RoyalScreen {
@@ -29,12 +30,14 @@ public final class CitizenManagementScreen extends RoyalScreen {
     private Component confirmationText;
     private Component feedback=message("loading");
     private boolean failed,initial=true,pendingRead;
-    private int sequence,page,offset,visible,listTop,actionsY;
+    private int sequence,page,offset,visible;
     private long sent,received;
     private FolioBounds bounds;
     private EditBox search;
-    private boolean composingActions;
-    private int actionLeft, actionWidth, actionTop;
+    private RoyalTable table;
+    private boolean wide, showTable;
+    private int panelX, panelY, panelWidth, panelBottom, footer;
+    private Entry focusedEntry;
     private final List<Runnable> availability=new ArrayList<>();
 
     public CitizenManagementScreen(KingdomManagementScreen parent) { super(message("title")); this.parent=parent; }
@@ -45,102 +48,144 @@ public final class CitizenManagementScreen extends RoyalScreen {
     private boolean busy() { return sent!=0||pendingRead; }
     private boolean ready() { return !busy()&&state!=null&&state.token()!=null; }
     private boolean mutable() { return ready()&&confirmation==null&&canMutate(); }
-    private Button control(int x,int y,int width,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) {
-        if (composingActions) { x=actionLeft; y=actionTop; width=actionWidth; actionTop+=CONTROL+4; }
-        Button button=addRenderableWidget(new RoyalButton(x,y,width,label,b -> action.run(),style));
-        availability.add(() -> button.active=enabled.getAsBoolean()); return button;
+    private RoyalAction control(int x, int y, int width, int height, Component label, Icon icon,
+                                Runnable action, BooleanSupplier enabled, Style style) {
+        var button = addRenderableWidget(new RoyalAction(x, y, width, height, label, icon, style, null, action));
+        availability.add(() -> button.active = enabled.getAsBoolean());
+        return button;
     }
-    private Button control(int x,int y,int width,Component label,Runnable action,BooleanSupplier enabled) { return control(x,y,width,label,action,enabled,ButtonStyle.NORMAL); }
 
     @Override protected void init() {
-        availability.clear(); bounds=folioBounds(width,height,640,360);
-        int content=bounds.contentWidth();
-        boolean wide=content>=440&&height>=310;
-        int rail=wide?174:content;
-        int listWidth=wide?content-rail-GAP:content;
-        boolean showList=wide||selected()==null;
-        sections(bounds.left(),bounds.y()+43,content,tab,Tab.values(),
-                value -> message("tab."+value.name().toLowerCase(Locale.ROOT)),
-                value -> { tab=value; selected=null; offset=0; page=0; read(); },
-                button -> { addRenderableWidget(button); availability.add(() -> button.active=!busy()&&confirmation==null); },
-                () -> !busy()&&confirmation==null);
-        int searchWidth=Math.max(48,content-76-GAP);
-        search=addRenderableWidget(field(font,bounds.left(),bounds.y()+69,searchWidth,message("search")));
-        search.setMaxLength(64); search.setValue(query); search.setHint(message("search_hint")); search.setResponder(value -> query=value);
-        search.setEditable(!busy()&&confirmation==null);
-        control(bounds.left()+searchWidth+GAP,bounds.y()+69,content-searchWidth-GAP,!showList?text("selection_clear"):message("search"),() -> { if (!showList) { selected=null; rebuildWidgets(); } else { page=0; offset=0; selected=null; read(); } },() -> !busy()&&confirmation==null);
-        actionsY=bounds.footerY()-CONTROL-GAP; listTop=bounds.y()+108;
-        visible=Math.clamp((actionsY-listTop-GAP)/(CONTROL+2),1,PAGE_SIZE);
-        Button confirmationButton=null;
-        if (confirmation!=null) {
-            addRenderableWidget(paragraph(font,bounds.left(),listTop,content-GAP,Math.max(CONTROL,actionsY-listTop-GAP),confirmationText));
-            int w=(content-GAP)/2;
-            confirmationButton=control(bounds.left(),bounds.footerY()-CONTROL-GAP,w,message("confirm"),this::confirm,() -> ready()&&canMutate(),ButtonStyle.DANGER);
-            control(bounds.left()+w+GAP,bounds.footerY()-CONTROL-GAP,w,text("cancel"),() -> { confirmation=null; rebuildWidgets(); },() -> !busy());
-        } else {
-            if (showList&&state!=null&&!state.entries().isEmpty()) {
-                offset=Math.clamp(offset,0,Math.max(0,state.entries().size()-1));
-                for (int i=offset;i<Math.min(state.entries().size(),offset+visible);i++) {
-                    Entry entry=state.entries().get(i);
-                    Component label=entry.role()!=null?message("member",name(entry),role(entry.role()),message(entry.online()?"online":"offline"))
-                            :entry.city()!=null?message("invitation",entry.cityName(),name(entry),entry.seconds()):message("online_player",name(entry));
-                    var row=(RoyalButton)control(bounds.left(),listTop+(i-offset)*(CONTROL+2),listWidth,label,
-                            () -> { selected=entry.id(); rebuildWidgets(); },() -> ready());
-                    row.selected(entry.id().equals(selected));
-                    row.setTooltip(Tooltip.create(label));
-                }
-            } else if (showList) addRenderableWidget(paragraph(font,bounds.left(),listTop,listWidth-GAP,Math.max(CONTROL,actionsY-listTop-GAP),
-                    state==null?feedback:message(state.matches()==0&&!query.isBlank()?"no_matches":"empty."+tab.name().toLowerCase(Locale.ROOT))));
-            actionLeft=wide?bounds.right()-rail:bounds.left(); actionWidth=rail;
-            Entry chosen=selected();
-            if (chosen!=null) {
-                if (wide) addRenderableWidget(paragraph(font,actionLeft,listTop,rail-GAP,32,
-                        name(chosen).copy().append(chosen.role()==null?Component.empty():Component.literal("\n").append(role(chosen.role())))));
-                actionTop=wide?listTop+38:listTop;
-                composingActions=true; actions(rail); composingActions=false;
-                if (wide) control(actionLeft,bounds.footerY()-CONTROL-GAP,rail,text("selection_clear"),
-                        () -> { selected=null; rebuildWidgets(); },() -> !busy());
-            } else if (wide) {
-                addRenderableWidget(paragraph(font,actionLeft,listTop,rail-GAP,Math.max(CONTROL,actionsY-listTop),text("select_entry")));
+        availability.clear();
+        bounds = folioBounds(width, height, 690, 420);
+        int left = bounds.left(), right = bounds.right(), content = bounds.contentWidth();
+        Entry chosen = selected();
+        wide = content >= 408 && bounds.height() >= 260;
+        showTable = confirmation == null && (wide || chosen == null);
+        search = null;
+        table = null;
+        int top = bounds.y() + 37;
+        footer = bounds.y() + bounds.height() - 31;
+        panelBottom = footer - 5;
+        panelY = showTable ? top + (wide ? 62 : 51) : top;
+        panelWidth = wide && showTable ? Math.max(164, content / 3) : content;
+        panelX = right - panelWidth;
+
+        if (showTable) {
+            var tabs = Tab.values();
+            for (int i = 0; i < tabs.length; i++) {
+                Tab value = tabs[i];
+                int start = i * (content + 4) / tabs.length;
+                int end = (i + 1) * (content + 4) / tabs.length;
+                Component label = !wide && value == Tab.ONLINE ? royal("invite_tab") : message("tab." + value.name().toLowerCase(Locale.ROOT));
+                var button = control(left + start, top, end - start - 4, wide ? 20 : 18, label,
+                        null, () -> { tab=value; selected=null; offset=0; page=0; read(); }, () -> !busy(), Style.SECONDARY);
+                button.selected(value == tab);
             }
+            int searchY = top + (wide ? 24 : 21);
+            search = addRenderableWidget(field(font, left, searchY, content - 90, message("search")));
+            search.setMaxLength(64);
+            search.setValue(query);
+            search.setHint(message("search_hint"));
+            search.setResponder(value -> query=value);
+            search.setEditable(!busy());
+            control(right - 85, searchY, 85, 20, message("search"), Icon.SEARCH, this::search, () -> !busy(), Style.SECONDARY);
+            int tableWidth = wide ? panelX - left - 8 : content;
+            int rowWidth = tableWidth - 5;
+            int last = rowWidth - 81;
+            int middle = Math.min(rowWidth * 2 / 5 + 8, last - 65);
+            List<Component> headers = tab == Tab.MEMBERS
+                    ? List.of(royal("name"), royal("role"), royal("presence"))
+                    : List.of(royal("name"), royal("city"), royal("presence"));
+            table = new RoyalTable(left, panelY, rowWidth, headers, 23, middle, last, rowWidth);
+            int pager = panelBottom - 19;
+            visible = Math.clamp((pager - 3 - table.bodyY()) / RoyalTable.ROW, 1, PAGE_SIZE);
+            if (state != null && !state.entries().isEmpty()) {
+                offset = Math.clamp(offset, 0, Math.max(0, state.entries().size() - 1));
+                for (int i = offset; i < Math.min(state.entries().size(), offset + visible); i++) {
+                    Entry entry = state.entries().get(i);
+                    var row = addRenderableWidget(table.row(i - offset, Icon.CITIZEN, cells(entry), () -> {
+                        focusedEntry = entry;
+                        selected = entry.id();
+                        rebuildWidgets();
+                    }));
+                    row.selected(entry.id().equals(selected));
+                    availability.add(() -> row.active = ready());
+                    if (focusedEntry == entry) setInitialFocus(row);
+                }
+            }
+            control(left, pager, 22, 18, message("previous"), Icon.BACK, () -> turn(-1), () -> !busy() && (offset>0 || page>0), Style.ICON);
+            control(left + tableWidth - 22, pager, 22, 18, message("next"), Icon.NEXT, () -> turn(1),
+                    () -> !busy() && hasNext(), Style.ICON);
+            if (wide) actions(chosen);
+        } else if (confirmation == null && chosen != null) {
+            actions(chosen);
+        } else if (confirmation != null) {
+            int w = (content - GAP) / 2;
+            addRenderableWidget(paragraph(font, left + 11, panelY + 30, content - 22, panelBottom - panelY - 62, confirmationText));
+            var cancel = control(left, panelBottom - 22, w, 21, text("cancel"), Icon.BACK, this::cancelConfirmation, () -> true, Style.SECONDARY);
+            setInitialFocus(cancel);
+            control(right - w, panelBottom - 22, w, 21, message("confirm"), Icon.CONFIRM, this::confirm,
+                    () -> ready() && canMutate(), Style.DANGER);
         }
-        int pagerY=bounds.footerY()-CONTROL-GAP;
-        if (showList&&confirmation==null) control(bounds.left(),pagerY,54,message("previous"),() -> turn(-1),() -> !busy()&&confirmation==null&&(offset>0||page>0));
-        if (showList&&confirmation==null) control(bounds.left()+listWidth-54,pagerY,54,message("next"),() -> turn(1),() -> !busy()&&confirmation==null&&state!=null&&(offset+visible<state.entries().size()||(page+1)*PAGE_SIZE<state.matches()));
-        if (confirmation==null && state!=null && state.city()!=null) control(bounds.left()+74,bounds.footerY(),
-                bounds.contentWidth()-158,Component.translatable("governance.regnum-nations.municipal"),
-                () -> minecraft.getConnection().sendCommand("regnum government "+state.city()+" municipal"),() -> !busy());
-        if (confirmation==null) control(bounds.left(),bounds.footerY(),70,text("back"),this::onClose,() -> true);
-        if (confirmation==null) control(bounds.right()-76,bounds.footerY(),76,text("refresh"),this::read,() -> !busy()&&confirmation==null);
+
+        if (confirmation == null) {
+            var back = control(left, footer, 70, 20, text("back"), Icon.BACK, this::onClose, () -> true, Style.SECONDARY);
+            if (state != null && state.city() != null)
+                control(left + 74, footer, content - 154, 20, Component.translatable("governance.regnum-nations.municipal"),
+                        Icon.GOVERNMENT, () -> minecraft.getConnection().sendCommand("regnum government " + state.city() + " municipal"),
+                        () -> !busy(), Style.SECONDARY);
+            control(right - 75, footer, 75, 20, text("refresh"), Icon.REFRESH, this::read, () -> !busy(), Style.SECONDARY);
+            if (getFocused() == null) setInitialFocus(back);
+        }
+        focusedEntry = null;
         availability.forEach(Runnable::run);
-        setInitialFocus(search); // Never focus a destructive confirmation by default.
         if (initial) { initial=false; read(); }
     }
-    private void actions(int width) {
-        Entry entry=selected(); int w=(width-GAP*2)/3;
-        switch (tab) {
-            case MEMBERS -> {
-                boolean officer=entry!=null&&entry.role()==CityRole.OFFICER;
-                if (entry!=null&&entry.role()!=CityRole.OWNER&&state.manage()) {
-                control(bounds.left(),actionsY,w,message(officer?"demote":"promote"),() -> ask(officer?Action.DEMOTE:Action.PROMOTE),
-                        () -> mutable()&&state.manage()&&entry!=null&&(officer||entry.role()==CityRole.CITIZEN));
-                control(bounds.left()+w+GAP,actionsY,w,message("kick"),() -> ask(Action.KICK),
-                        () -> mutable()&&state.manage()&&entry!=null&&entry.role()!=CityRole.OWNER,ButtonStyle.DANGER);
-                }
-                if (state!=null&&state.leave()) control(bounds.right()-w,actionsY,w,message("leave"),() -> ask(Action.LEAVE),() -> mutable()&&state.leave(),ButtonStyle.DANGER);
-            }
-            case ONLINE -> { if (entry!=null) control(bounds.left(),actionsY,width,message("invite"),() -> mutate(Action.INVITE,entry.id(),state.token()),
-                    () -> mutable()&&state.invite()&&entry!=null,ButtonStyle.PRIMARY); }
-            case INBOX -> {
-                if (entry==null) break;
-                int half=(width-GAP)/2;
-                control(bounds.left(),actionsY,half,message("accept"),() -> mutate(Action.ACCEPT,entry.id(),state.token()),
-                        () -> mutable()&&state.city()==null&&entry!=null&&notExpired(entry),ButtonStyle.PRIMARY);
-                control(bounds.left()+half+GAP,actionsY,half,message("decline"),() -> mutate(Action.DECLINE,entry.id(),state.token()),
-                        () -> mutable()&&entry!=null&&notExpired(entry));
-            }
-            case OUTGOING -> { }
+
+    private static Component royal(String key, Object... args) { return RoyalGraphics.text(key, args); }
+
+    private List<RoyalTable.Cell> cells(Entry entry) {
+        boolean invitation = tab == Tab.INBOX || tab == Tab.OUTGOING;
+        Component detail = tab == Tab.MEMBERS && entry.role() != null ? role(entry.role())
+                : entry.cityName().isEmpty() ? royal("undisclosed") : Component.literal(entry.cityName());
+        Component status = invitation ? royal("seconds", entry.seconds()) : message(entry.online() ? "online" : "offline");
+        return List.of(new RoyalTable.Cell(name(entry), RoyalGraphics.INK, false),
+                new RoyalTable.Cell(detail, RoyalGraphics.MUTED, false),
+                new RoyalTable.Cell(status, invitation ? RoyalGraphics.GOLD : entry.online() ? RoyalGraphics.GREEN : RoyalGraphics.MUTED, true));
+    }
+
+    private void actions(Entry entry) {
+        int x = panelX + 8, w = panelWidth - 16, y = panelBottom - 24;
+        if (tab == Tab.MEMBERS && state != null && state.leave()) {
+            control(x, y, w, 19, message("leave"), Icon.BACK, () -> ask(Action.LEAVE),
+                    () -> mutable() && state.leave(), Style.DANGER);
+            y -= 23;
         }
+        if (entry == null) return;
+        if (tab == Tab.MEMBERS && entry.role() != CityRole.OWNER && state.manage()) {
+            boolean officer = entry.role() == CityRole.OFFICER;
+            control(x, y, w, 19, message("kick"), Icon.REMOVE, () -> ask(Action.KICK),
+                    () -> mutable() && state.manage(), Style.DANGER);
+            control(x, y - 23, w, 19, message(officer ? "demote" : "promote"), Icon.EDIT,
+                    () -> ask(officer ? Action.DEMOTE : Action.PROMOTE),
+                    () -> mutable() && state.manage() && (officer || entry.role() == CityRole.CITIZEN), Style.SECONDARY);
+        } else if (tab == Tab.ONLINE) {
+            control(x, y, w, 19, message("invite"), Icon.ADD, () -> mutate(Action.INVITE, entry.id(), state.token()),
+                    () -> mutable() && state.invite(), Style.PRIMARY);
+        } else if (tab == Tab.INBOX) {
+            int half = (w - 4) / 2;
+            control(x, y, half, 19, message("accept"), Icon.CONFIRM, () -> mutate(Action.ACCEPT, entry.id(), state.token()),
+                    () -> mutable() && state.city() == null && notExpired(entry), Style.PRIMARY);
+            control(x + half + 4, y, w - half - 4, 19, message("decline"), Icon.CLOSE,
+                    () -> mutate(Action.DECLINE, entry.id(), state.token()), () -> mutable() && notExpired(entry), Style.SECONDARY);
+        }
+    }
+
+    private void search() { page=0; offset=0; selected=null; read(); }
+    private void cancelConfirmation() { confirmation=null; rebuildWidgets(); }
+    private boolean hasNext() {
+        return state != null && (offset + visible < state.entries().size() || (page + 1) * PAGE_SIZE < state.matches());
     }
     private boolean notExpired(Entry entry) { return System.currentTimeMillis()-received<entry.seconds()*1000L; }
     private void ask(Action action) {
@@ -189,41 +234,104 @@ public final class CitizenManagementScreen extends RoyalScreen {
         if (sent!=0&&System.currentTimeMillis()-sent>10000) { sent=0; state=null; confirmation=null; feedback=text("timeout"); failed=true; rebuildWidgets(); }
         availability.forEach(Runnable::run);
     }
-    @Override public boolean keyPressed(int key,int scan,int modifiers) {
-        if (key==GLFW.GLFW_KEY_ENTER&&search.isFocused()&&!busy()&&confirmation==null) { page=0; offset=0; selected=null; read(); return true; }
-        return super.keyPressed(key,scan,modifiers);
-    }
-    @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
-        if (!busy()&&confirmation==null&&state!=null&&x>=bounds.left()&&x<bounds.right()&&y>=listTop&&y<actionsY&&vertical!=0) {
-            if (vertical<0&&(offset+visible<state.entries().size()||(page+1)*PAGE_SIZE<state.matches())||vertical>0&&(offset>0||page>0)) turn(vertical<0?1:-1);
+    @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (key == GLFW.GLFW_KEY_ENTER && search != null && search.isFocused() && !busy() && confirmation == null) {
+            search();
             return true;
         }
-        return super.mouseScrolled(x,y,horizontal,vertical);
+        return super.keyPressed(key, scan, modifiers);
     }
+
+    @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        int tableRight = wide ? panelX - 8 : bounds.right();
+        if (!busy() && showTable && state != null && x >= bounds.left() && x < tableRight
+                && y >= table.bodyY() && y < panelBottom - 19 && vertical != 0) {
+            if (vertical < 0 && hasNext() || vertical > 0 && (offset > 0 || page > 0)) turn(vertical < 0 ? 1 : -1);
+            return true;
+        }
+        return super.mouseScrolled(x, y, horizontal, vertical);
+    }
+
     @Override public void onClose() {
-        if (confirmation!=null) { confirmation=null; rebuildWidgets(); return; } parent.refreshOnOpen(); minecraft.setScreen(parent); }
-    private Component summary() { return state==null||state.city()==null?message("no_city"):message("summary",state.cityName(),state.citizens()); }
-    @Override public Component getNarrationMessage() { return title.copy().append(". ").append(summary()).append(". ").append(feedback)
-            .append(". ").append(confirmation==null?Component.empty():confirmationText); }
-    @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        g.fill(0,0,width,height,BACKGROUND); AtlasGraphics.folio(g,bounds.x(),bounds.y(),bounds.width(),bounds.height());
-        heading(g,font,title,bounds.left(),bounds.y()+12,bounds.contentWidth());
-        if (confirmation==null&&bounds.contentWidth()>=440&&height>=310) {
-            int panelLeft=bounds.right()-174;
-            panel(g,panelLeft-4,listTop-4,bounds.right()+4,bounds.footerY()-GAP);
+        if (confirmation != null) { cancelConfirmation(); return; }
+        if (!wide && selected() != null) { selected=null; rebuildWidgets(); return; }
+        parent.refreshOnOpen();
+        minecraft.setScreen(parent);
+    }
+
+    private Component summary() {
+        return state == null ? message("loading") : state.city() == null ? message("no_city")
+                : message(state.citizens() == 1 ? "summary_single" : "summary", state.cityName(), state.citizens());
+    }
+
+    @Override public Component getNarrationMessage() {
+        var narration = title.copy().append(". ").append(summary()).append(". ").append(feedback);
+        if (confirmation != null) return narration.append(". ").append(confirmationText);
+        var entry = selected();
+        if (entry != null) for (var cell : cells(entry)) narration.append(". ").append(cell.text());
+        return narration;
+    }
+
+    @Override public void render(GuiGraphics g, int mx, int my, float delta) {
+        g.fill(0, 0, width, height, BACKGROUND);
+        RoyalGraphics.surface(g, bounds.x(), bounds.y(), bounds.width(), bounds.height(), Scene.COURT);
+        RoyalGraphics.icon(g, Icon.PEOPLE, bounds.left(), bounds.y() + 9, 22);
+        RoyalGraphics.heading(g, font, title, bounds.left() + 29, bounds.y() + 8, bounds.contentWidth() - 32, 1.3f);
+        RoyalGraphics.line(g, font, summary(), bounds.left() + 29, bounds.y() + 23, bounds.contentWidth() - 34, RoyalGraphics.GOLD);
+        RoyalGraphics.divider(g, bounds.left(), footer - 3, bounds.contentWidth());
+        if (showTable) renderTable(g);
+        if (confirmation != null) {
+            RoyalGraphics.panel(g, panelX, panelY, panelWidth, panelBottom - panelY - 25);
+            RoyalGraphics.ribbon(g, font, royal("confirmation"), panelX + 7, panelY + 5, panelWidth - 14);
+        } else if (wide || !showTable) renderDetail(g);
+        int feedbackY = showTable ? panelY - (wide ? 13 : 9) : footer - 13;
+        int feedbackInset = busy() ? 27 : 0;
+        if (!feedback.getString().isEmpty()) {
+            if (busy()) RoyalGraphics.loading(g, bounds.left(), feedbackY + 3);
+            RoyalGraphics.line(g, font, feedback, bounds.left() + feedbackInset, feedbackY,
+                    bounds.contentWidth() - feedbackInset, failed ? RoyalGraphics.RED : RoyalGraphics.MUTED);
         }
-        Component summary=summary();
-        g.drawString(font,ellipsize(font,summary,bounds.contentWidth()),bounds.left(),bounds.y()+27,INK,false);
-        g.drawString(font,ellipsize(font,(bounds.contentWidth()<440||height<310)&&selected()!=null&&confirmation==null?name(selected()):feedback,bounds.contentWidth()),bounds.left(),bounds.y()+94,failed?ERROR:MUTED,false);
-        if (state!=null) {
-            int start=state.matches()==0?0:page*PAGE_SIZE+offset+1,end=Math.min(state.matches(),page*PAGE_SIZE+Math.min(state.entries().size(),offset+visible));
-            Component paging=message("page",start,end,state.matches());
-            int listWidth=bounds.contentWidth()>=440&&height>=310?bounds.contentWidth()-174-GAP:bounds.contentWidth();
-            if (confirmation==null&&(bounds.contentWidth()>=440&&height>=310||selected()==null))
-                g.drawCenteredString(font,ellipsize(font,paging,listWidth-120),bounds.left()+listWidth/2,bounds.footerY()-CONTROL-GAP+6,MUTED);
+        super.render(g, mx, my, delta);
+        if (font.width(summary()) > bounds.contentWidth() - 34 && my >= bounds.y() + 22 && my < bounds.y() + 34)
+            tooltip(g, font, summary(), mx, my);
+        if (my >= feedbackY && my < feedbackY + 10 && font.width(feedback) > bounds.contentWidth() - feedbackInset)
+            tooltip(g, font, feedback, mx, my);
+    }
+
+    private void renderTable(GuiGraphics g) {
+        int w = (wide ? panelX - 8 : bounds.right()) - bounds.left();
+        g.fill(bounds.left(), panelY, bounds.left() + w, panelBottom, 0xc2162226);
+        table.header(g, font);
+        if (state == null || state.entries().isEmpty()) {
+            Component empty = state == null ? failed ? feedback : message("loading")
+                    : message(state.matches() == 0 && !query.isBlank() ? "no_matches" : "empty." + tab.name().toLowerCase(Locale.ROOT));
+            RoyalGraphics.wrapped(g, font, empty, bounds.left() + 8, table.bodyY() + 6, w - 16, RoyalGraphics.MUTED);
         }
-        super.render(g,mx,my,delta);
-        if (my>=bounds.y()+25&&my<bounds.y()+39&&font.width(summary)>bounds.contentWidth()) tooltip(g,font,summary,mx,my);
-        if (my>=bounds.y()+92&&my<listTop&&font.width(feedback)>bounds.contentWidth()) tooltip(g,font,feedback,mx,my);
+        if (state == null) return;
+        int start = page * PAGE_SIZE + offset;
+        int shown = Math.min(state.entries().size() - offset, visible);
+        RoyalGraphics.scrollbar(g, bounds.left() + w - 4, table.bodyY(),
+                panelBottom - 22 - table.bodyY(), start, Math.max(1, shown), state.matches());
+        Component paging = message("page", shown == 0 ? 0 : start + 1, Math.min(state.matches(), start + shown), state.matches());
+        g.drawCenteredString(font, ellipsize(font, paging, w - 50), bounds.left() + w / 2, panelBottom - 14, RoyalGraphics.MUTED);
+    }
+
+    private void renderDetail(GuiGraphics g) {
+        RoyalGraphics.panel(g, panelX, panelY, panelWidth, panelBottom - panelY);
+        var entry = selected();
+        int x = panelX + 10, w = panelWidth - 20;
+        RoyalGraphics.ribbon(g, font, royal("record"), panelX + 6, panelY + 5, panelWidth - 12);
+        if (entry == null) {
+            RoyalGraphics.wrapped(g, font, text("select_entry"), x, panelY + 31, w, RoyalGraphics.MUTED);
+            return;
+        }
+        RoyalGraphics.icon(g, Icon.CITIZEN, x, panelY + 27, 24);
+        RoyalGraphics.heading(g, font, name(entry), x + 29, panelY + 29, w - 29, 1.15f);
+        var cells = cells(entry);
+        RoyalGraphics.line(g, font, cells.get(1).text(), x + 29, panelY + 43, w - 29, RoyalGraphics.GOLD);
+        RoyalGraphics.divider(g, x, panelY + 58, w);
+        RoyalGraphics.line(g, font, tab == Tab.INBOX || tab == Tab.OUTGOING ? royal("expiry") : royal("presence"),
+                x, panelY + 67, w / 2, RoyalGraphics.MUTED);
+        RoyalGraphics.badge(g, font, cells.get(2).text(), x + w, panelY + 67, w / 2, cells.get(2).color());
     }
 }

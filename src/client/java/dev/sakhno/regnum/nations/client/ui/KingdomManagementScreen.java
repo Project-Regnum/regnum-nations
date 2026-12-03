@@ -13,7 +13,7 @@ import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 public final class KingdomManagementScreen extends RoyalScreen {
     private enum Section { CITY, KINGDOM, TERRITORIES, OVERVIEW }
     private final net.minecraft.client.gui.screens.Screen parent;
-    private FolioBounds overviewBounds;
+    private RoyalOverview overview;
     private Section section=Section.CITY;
     private State state;
     private OverviewDetails overviewDetails;
@@ -60,56 +60,36 @@ public final class KingdomManagementScreen extends RoyalScreen {
         if (refreshOnInit || state==null&&requested==0) { refreshOnInit=false; request(); }
     }
     private void overview() {
-        overviewBounds=folioBounds(width,height,600,300);
-        int x=overviewBounds.left(), y=overviewBounds.y()+37, w=overviewBounds.contentWidth();
-        var info=state==null?text("loading"):state.city()==null?text("overview_no_city")
-                :text("overview_city",state.city().name(),state.city().claims(),state.city().owner());
-        if (state!=null&&state.overview()!=null)
-            info=info.copy().append("\n").append(text("overview_state",state.overview().name(),state.overview().founder(),state.overview().claims()));
-        var details=overviewDetails;
-        if (details!=null) {
-            info=info.copy().append("\n").append(text("overview_population",details.cities(),details.citizens()));
-            if (!details.capital().isEmpty()) info=info.copy().append("\n").append(text("overview_capital",details.capital(),
-                    Component.translatable("governance.regnum-nations."+details.form())));
-            if (details.wars()>0||details.sieges()>0||details.proposals()>0)
-                info=info.copy().append("\n\n").append(text("overview_activity",details.wars(),details.sieges(),details.proposals()));
-            if (!details.election().isEmpty()) info=info.copy().append("\n").append(text("overview_election",
-                    Component.translatable("governance.regnum-nations."+details.election()),details.electionGameDay()));
-        }
-        int navigationY=overviewBounds.footerY()-3*(CONTROL+GAP);
-        int bodyX=state!=null&&state.overview()!=null?x+31:x;
-        addRenderableWidget(paragraph(font,bodyX,y,w-(bodyX-x),Math.max(LINE,navigationY-y-GAP),info));
-        int column=(w-2*GAP)/3;
-        String[] keys={"city_section","kingdom_section","territories","diplomacy_section","wars","economy_section"};
-        for (int i=0;i<keys.length;i++) {
-            int index=i;
-            var button=addRenderableWidget(new RoyalButton(x+(i%3)*(column+GAP),navigationY+(i/3)*(CONTROL+GAP),column,text(keys[i]),b -> {
-                switch (index) {
-                    case 0,1 -> navigate(index);
-                    case 2 -> navigate(2);
-                    case 3 -> minecraft.setScreen(new DiplomacyScreen(this));
-                    case 4 -> minecraft.setScreen(new WarfareScreen(this));
-                    case 5 -> navigate(4);
-                    default -> throw new IllegalStateException();
-                }
-            }));
-            if (i==3||i==4) button.active=state!=null&&(state.ownKingdom()!=null||state.ownSettlement()!=null);
-            if (i==5) button.active=economyTarget()!=null&&dev.sakhno.regnum.nations.api.client.v1.EconomyUi.available(economyTarget().scope());
-        }
-        int shortcutY=navigationY+2*(CONTROL+GAP);
-        boolean ownState=state!=null&&state.overview()!=null&&state.overview().id().equals(state.ownKingdom());
-        boolean ownCity=state!=null&&state.city()!=null&&state.city().id().equals(state.ownSettlement());
-        int mapWidth=ownState||ownCity?(w-GAP)/2:w;
-        var map=addRenderableWidget(new RoyalButton(x,shortcutY,mapWidth,text(mapWidth==w?"open_map":"map_section"),b -> navigate(3)));
-        if (mapWidth!=w) map.setTooltip(net.minecraft.client.gui.components.Tooltip.create(text("open_map")));
-        if (ownState||ownCity) {
-            UUID scope=ownState?state.overview().id():state.city().id();
-            String view=ownState?"overview":"municipal";
-            addRenderableWidget(new RoyalButton(x+mapWidth+GAP,shortcutY,w-mapWidth-GAP,text(ownState?"government":"municipal_government"),
-                    b -> minecraft.getConnection().sendCommand("regnum government "+scope+" "+view)));
-        }
-        refresh=addRenderableWidget(new RoyalButton(x,overviewBounds.footerY(),(w-GAP)/2,text("refresh"),b -> request()));
-        addRenderableWidget(new RoyalButton(x+(w+GAP)/2,overviewBounds.footerY(),(w-GAP)/2,text("close"),b -> onClose()));
+        overview = new RoyalOverview(font, width, height, state, overviewDetails);
+        var city = state == null ? null : state.city();
+        var realm = state == null ? null : state.overview();
+        boolean ownState = realm != null && realm.id().equals(state.ownKingdom());
+        boolean ownCity = city != null && city.id().equals(state.ownSettlement());
+        addRenderableWidget(overview.destination(0, text("city_section"), RoyalGraphics.Icon.CITY, RoyalGraphics.Scene.TOWN, () -> navigate(0)));
+        addRenderableWidget(overview.destination(1, text("kingdom_section"), RoyalGraphics.Icon.CROWN, RoyalGraphics.Scene.COURT, () -> navigate(1)));
+        addRenderableWidget(overview.destination(2, Component.translatable("citizen_ui.regnum-nations.title"), RoyalGraphics.Icon.PEOPLE,
+                RoyalGraphics.Scene.TOWN, () -> minecraft.setScreen(new CitizenManagementScreen(this))));
+        var government = addRenderableWidget(overview.destination(3, text("government"), RoyalGraphics.Icon.GOVERNMENT, RoyalGraphics.Scene.COURT, () -> {
+            UUID scope = ownState ? realm.id() : city.id();
+            minecraft.getConnection().sendCommand("regnum government " + scope + (ownState ? " overview" : " municipal"));
+        }));
+        government.active = ownState || ownCity;
+        addRenderableWidget(overview.destination(4, text("territories"), RoyalGraphics.Icon.LAND, RoyalGraphics.Scene.ATLAS, () -> navigate(2)));
+        boolean hasPolity = state != null && (state.ownKingdom() != null || state.ownSettlement() != null);
+        addRenderableWidget(overview.destination(5, text("diplomacy_section"), RoyalGraphics.Icon.TREATY, RoyalGraphics.Scene.COURT,
+                () -> minecraft.setScreen(new DiplomacyScreen(this)))).active = hasPolity;
+        addRenderableWidget(overview.destination(6, text("wars"), RoyalGraphics.Icon.WAR, RoyalGraphics.Scene.TOWN,
+                () -> minecraft.setScreen(new WarfareScreen(this)))).active = hasPolity;
+        var economy = economyTarget();
+        addRenderableWidget(overview.destination(7, text("economy_section"), RoyalGraphics.Icon.COINS, RoyalGraphics.Scene.TOWN, () -> navigate(4)))
+                .active = economy != null && dev.sakhno.regnum.nations.api.client.v1.EconomyUi.available(economy.scope());
+        addRenderableWidget(overview.destination(8, text("map_section"), RoyalGraphics.Icon.MAP, RoyalGraphics.Scene.ATLAS, () -> navigate(3)));
+
+        refresh = addRenderableWidget(new RoyalAction(overview.left, overview.footer + 3, 96, 20, text("refresh"),
+                RoyalGraphics.Icon.REFRESH, RoyalAction.Style.SECONDARY, null, this::request));
+        refresh.active = requested == 0;
+        addRenderableWidget(new RoyalAction(overview.right - 22, overview.y + 9, 22, 21, text("close"),
+                RoyalGraphics.Icon.CLOSE, RoyalAction.Style.ICON, null, this::onClose));
     }
 
     private dev.sakhno.regnum.nations.api.v1.EntityRef economyTarget() {
@@ -155,7 +135,7 @@ public final class KingdomManagementScreen extends RoyalScreen {
     public void acceptOverview(OverviewDetails reply) {
         if (state==null||state.city()==null||state.sequence()!=reply.sequence()||!state.city().id().equals(reply.city())) return;
         overviewDetails=reply;
-        if (section==Section.OVERVIEW) rebuildWidgets();
+        if (section==Section.OVERVIEW && overview!=null) overview=new RoyalOverview(font,width,height,state,overviewDetails);
     }
     public void accept(State reply) { if (reply.sequence()==sequence) { requested=0; update(reply); } }
     public void update(State reply) {
@@ -187,7 +167,7 @@ public final class KingdomManagementScreen extends RoyalScreen {
         return feedback;
     }
     @Override public Component getNarrationMessage() {
-        return (atlas!=null?atlas.narration():civic!=null?civic.narration():title).copy().append(". ").append(status());
+        return (atlas!=null?atlas.narration():civic!=null?civic.narration():overview!=null?overview.narration():title).copy().append(". ").append(status());
     }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         Component message=status();
@@ -195,11 +175,7 @@ public final class KingdomManagementScreen extends RoyalScreen {
         else if (civic!=null) civic.render(g,message,failed);
         else {
             g.fill(0,0,width,height,BACKGROUND);
-            var b=overviewBounds;
-            frame(g,font,title,b.x(),b.y(),b.width(),b.height());
-            if (state!=null&&state.overview()!=null)
-                dev.sakhno.regnum.nations.api.client.v1.NationsIdentity.drawKingdomArms(g,state.overview().id(),b.left(),b.y()+37,24,30);
-            if (!message.getString().isEmpty()) g.drawString(font,ellipsize(font,message,b.contentWidth()),b.left(),b.y()+25,failed?ERROR:MUTED,false);
+            overview.render(g, message, failed, requested!=0, mx, my);
         }
         super.render(g,mx,my,delta);
         if (atlas!=null) atlas.renderHover(g,mx,my,message);

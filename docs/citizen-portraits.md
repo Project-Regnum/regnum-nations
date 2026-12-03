@@ -17,7 +17,7 @@ head when a texture is unavailable. The portrait cache is bounded and cleared
 on disconnect.
 
 A Fabric provider with in-memory `textures` properties can declare an optional
-entrypoint in `fabric.mod.json`:
+entrypoint in `fabric.mod.json`.
 
 ```json
 {

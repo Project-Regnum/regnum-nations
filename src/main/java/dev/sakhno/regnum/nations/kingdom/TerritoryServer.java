@@ -160,7 +160,7 @@ public final class TerritoryServer {
                 Settlement own=data.citizenCity(player.getUUID());
                 if (here.city()!=null) classification=own!=null&&(here.city().equals(own.id())||own.sovereign()!=null&&own.sovereign().equals(here.kingdom()))?"city_territory":"foreign_territory";
             } catch (FoundingException ignored) { return; }
-            ChatUi.notify(player, ChatUi.text("territory.regnum-nations.crossing",ChatUi.text("territory.regnum-nations."+classification),here.cityName(),here.kingdomName()),true);
+            ChatUi.notify(player, ChatUi.text("territory.regnum-nations.crossing",ChatUi.text("territory.regnum-nations."+classification),here.cityName(),here.kingdomName(),here.kingdom()==null?"":here.kingdom().toString()),true);
         } else if (before.pos().equals(now.pos())&&(!before.neighbors().equals(now.neighbors())||before.disputes()!=now.disputes())) ChatUi.notify(player, ChatUi.text("territory.regnum-nations.nearby_change"),true);
         else if (now.foreignEdges()>0&&before.foreignEdges()!=now.foreignEdges()) ChatUi.warn(player, ChatUi.text("territory.regnum-nations.border_near",now.foreignEdges()),true);
         if ((before.disputes()!=now.disputes()||!before.pos().equals(now.pos()))&&now.disputes()>0) ChatUi.warn(player, ChatUi.text("territory.regnum-nations.disputed_warning"),false);

@@ -14,6 +14,7 @@ public final class HeraldryClient {
             Heraldry.Tincture.ARGENT,Heraldry.Ordinary.NONE,Heraldry.Tincture.ARGENT,List.of());
     private HeraldryClient() { }
     public static Heraldry arms(UUID kingdom) { return kingdom==null?VACANT:ARMS.getOrDefault(kingdom,VACANT); }
+    public static boolean hasArms(UUID kingdom) { return ARMS.containsKey(kingdom); }
     public static void accept(HeraldryPayloads.Sync sync) {
         if (sync.reset()) ARMS.clear();
         for (var entry:sync.entries()) { if (entry.arms()==null) ARMS.remove(entry.kingdom()); else ARMS.put(entry.kingdom(),entry.arms()); }

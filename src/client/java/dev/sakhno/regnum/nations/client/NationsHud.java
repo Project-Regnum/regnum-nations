@@ -1,6 +1,10 @@
 package dev.sakhno.regnum.nations.client;
 
 import dev.sakhno.regnum.nations.client.ui.KingdomManagementScreen;
+import dev.sakhno.regnum.nations.api.client.v1.NationsIdentity;
+import dev.sakhno.regnum.nations.client.heraldry.HeraldryClient;
+import dev.sakhno.regnum.ui.client.RoyalGraphics.Arms;
+import java.util.UUID;
 import dev.sakhno.regnum.nations.networking.KingdomManagementPayloads;
 import dev.sakhno.regnum.ui.client.RoyalGraphics.Icon;
 import dev.sakhno.regnum.ui.client.hud.HudNotices;
@@ -34,7 +38,7 @@ final class NationsHud {
         String key = key(body);
         if (key.equals(TERRITORY + "crossing") && overlay && body.getContents() instanceof TranslatableContents crossing) {
             var args = crossing.getArgs();
-            if (args.length != 3) return true;
+            if (args.length < 3) return true;
             Component status = component(args[0]);
             Component city = component(args[1]);
             Component realm = component(args[2]);
@@ -44,7 +48,7 @@ final class NationsHud {
             Component detail = wilderness ? Component.empty() : realm.getString().isBlank() ? status
                     : status.copy().append(" · ").append(realm);
             return !HudNotices.show("territory", foreign ? Icon.STANDARD : wilderness ? Icon.LAND : Icon.CITY,
-                    name, detail, false);
+                    arms(args), name, detail, false);
         }
         if (key.equals(TERRITORY + "border_near") || key.equals(TERRITORY + "disputed_warning")) {
             return !HudNotices.show("border", Icon.ALERT, title("border"), body, key.endsWith("disputed_warning"));
@@ -63,6 +67,18 @@ final class NationsHud {
             // Keep the original clickable accept and decline actions in chat.
         }
         return true;
+    }
+
+    private static Arms arms(Object[] args) {
+        if (args.length < 4) return null;
+        try {
+            var id = UUID.fromString(component(args[3]).getString());
+            if (HeraldryClient.hasArms(id)) return (g, x, y, width, height) ->
+                    NationsIdentity.drawKingdomArms(g, id, x, y, width, height);
+        } catch (IllegalArgumentException ignored) {
+            // Wilderness and independent towns have no kingdom insignia.
+        }
+        return null;
     }
 
     private static Component title(String key) {

@@ -64,7 +64,7 @@ public final class AtlasTerritoryScreen extends RoyalScreen {
             var description=message("demand_details",d.claimantName(),d.ownerName(),d.territory().cityName(),KingdomUi.dimension(d.territory().dimension()),d.territory().x(),d.territory().z(),date(d.createdAt()),d.expiresAt()==0?message("never"):Component.literal(date(d.expiresAt()))).copy().append("\n\n").append(message("political_only"));
             addRenderableWidget(paragraph(font,bounds.left(),top,w-GAP,bodyHeight,description));
         } else if (tab==Tab.LOCAL&&state!=null) {
-            addRenderableWidget(paragraph(font,bounds.left(),top,w-GAP,bodyHeight,details()));
+            addRenderableWidget(paragraph(font,bounds.left()+GAP,top+GAP,w-GAP*3,Math.max(LINE,bodyHeight-GAP*2),details()));
         } else if (state!=null) {
             table=new RoyalTable(bounds.left(),top,w,List.of(NationsUiText.royal("territorial_record"),
                     NationsUiText.royal("record_detail")),23,w/2,w);

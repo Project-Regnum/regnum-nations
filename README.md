@@ -1,6 +1,6 @@
 # Regnum Nations
 
-The Royal Interface foundation build requires [Regnum UI 0.1.0](https://github.com/Project-Regnum/regnum-ui/releases/tag/v0.1.0) alongside Nations on the client and dedicated server. The political atlas is the territory destination. Its land icon opens territory records, including claims and demands.
+The Royal Interface foundation build requires [Regnum UI 0.2.0](https://github.com/Project-Regnum/regnum-ui/releases/tag/v0.2.0) alongside Nations on the client and dedicated server. The political atlas is the territory destination. Its land icon opens territory records, including claims and demands.
 [Sovereignty & Conquest 0.14](docs/sovereignty-conquest-v0.14.md)
 
 [Governments, elections, councils and city administration](docs/governance.md)

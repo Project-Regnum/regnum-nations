@@ -20,7 +20,7 @@ public class RegnumNationsClient implements ClientModInitializer {
                 context.client().setScreen(new dev.sakhno.regnum.nations.client.ui.GovernanceScreen(page,context.client().screen)));
         dev.sakhno.regnum.nations.api.client.v1.EconomyUi.initialize();
         ObeliskRenderer.initialize();
-        dev.sakhno.regnum.nations.client.ui.NationsInventoryButton.initialize();
+        NationsHud.initialize();
         dev.sakhno.regnum.nations.client.heraldry.HeraldryClient.initialize();
         dev.sakhno.regnum.nations.client.terrain.AtlasTerrain.initialize();
         ClientPlayNetworking.registerGlobalReceiver(AtlasPayloads.Dungeons.TYPE, (payload, context) -> {

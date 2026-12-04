@@ -47,7 +47,7 @@ tasks.named('runGameTest') {
 }
 
 def regnumUiJar = file(providers.gradleProperty('regnum_ui_jar')
-        .orElse('../regnum-ui/build/libs/regnum-ui-0.1.0.jar').get())
+        .orElse('../regnum-ui/build/libs/regnum-ui-0.2.0.jar').get())
 
 dependencies {
     modImplementation files(regnumUiJar)

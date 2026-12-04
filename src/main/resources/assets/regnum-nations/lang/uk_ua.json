@@ -1128,5 +1128,10 @@
   "royal_ui.regnum-nations.claims_disputes": "Чанки %s · спори %s",
   "royal_ui.regnum-nations.truce": "Перемир’я",
   "royal_ui.regnum-nations.truce_until": "Перемир’я до %s",
-  "royal_ui.regnum-nations.occupied": "Окуповано"
+  "royal_ui.regnum-nations.occupied": "Окуповано",
+  "hud.regnum-nations.border": "Кордон",
+  "hud.regnum-nations.warfare": "Військова справа",
+  "hud.regnum-nations.diplomacy": "Дипломатія",
+  "hud.regnum-nations.invitation": "Запрошення",
+  "hud.regnum-nations.invitation_chat": "Відкрийте чат, щоб переглянути запрошення."
 }

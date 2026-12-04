@@ -38,7 +38,7 @@
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*",
-    "regnum-ui": "0.1.0"
+    "regnum-ui": "0.2.0"
   },
   "provides": [
     "project-reigns"

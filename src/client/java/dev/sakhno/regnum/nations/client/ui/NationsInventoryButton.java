@@ -1,5 +1,8 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
+import dev.sakhno.regnum.ui.client.RoyalControlButton;
 import dev.sakhno.regnum.nations.client.mixin.InventoryLayout;
 import dev.sakhno.regnum.nations.networking.KingdomManagementPayloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -14,8 +17,8 @@ public final class NationsInventoryButton {
     public static void initialize() {
         ScreenEvents.AFTER_INIT.register((client,screen,width,height) -> {
             if (!(screen instanceof InventoryScreen inventory) || !ClientPlayNetworking.canSend(KingdomManagementPayloads.Request.TYPE)) return;
-            var button=new RoyalControlButton(0,0,KingdomUi.CONTROL,Component.translatable("ui.regnum-nations.nations"),
-                    RoyalControlButton.Icon.CROWN,true,b -> client.setScreen(new KingdomManagementScreen(null,inventory)));
+            var button=new RoyalControlButton(0,0,RegnumUi.CONTROL,Component.translatable("ui.regnum-nations.nations"),
+                    RoyalGraphics.Icon.CROWN,true,b -> client.setScreen(new KingdomManagementScreen(null,inventory)));
             Screens.getButtons(inventory).add(button);
             position(inventory,button);
             ScreenEvents.beforeRender(inventory).register((current,graphics,x,y,delta) -> position(inventory,button));

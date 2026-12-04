@@ -1,5 +1,10 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.PlayerFaces;
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalTable;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.kingdom.KingdomRole;
 import dev.sakhno.regnum.nations.networking.KingdomAdministrationPayloads.*;
 import java.util.ArrayList;
@@ -13,6 +18,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 import static dev.sakhno.regnum.nations.networking.KingdomAdministrationPayloads.PAGE_SIZE;
 
@@ -87,8 +93,8 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
                 boolean people=tab==Tab.GOVERNMENT;
                 int mid=listWidth/2, status=listWidth-63;
                 table=new RoyalTable(bounds.left(),listTop-RoyalTable.HEADER,listWidth,
-                        people?List.of(RoyalGraphics.text("name"),RoyalGraphics.text("role"),RoyalGraphics.text("presence"))
-                                :List.of(RoyalGraphics.text("name"),RoyalGraphics.text("record_detail")),
+                        people?List.of(NationsUiText.royal("name"),NationsUiText.royal("role"),NationsUiText.royal("presence"))
+                                :List.of(NationsUiText.royal("name"),NationsUiText.royal("record_detail")),
                         people?new int[]{23,Math.min(mid,status-52),status,listWidth}:new int[]{23,mid,listWidth});
                 for (int i=offset;i<Math.min(state.entries().size(),offset+visible);i++) {
                     Entry entry=state.entries().get(i);
@@ -96,9 +102,9 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
                     List<RoyalTable.Cell> cells=new ArrayList<>();
                     cells.add(new RoyalTable.Cell(name(entry),RoyalGraphics.INK,false));
                     cells.add(new RoyalTable.Cell(second,RoyalGraphics.MUTED,false));
-                    if (people) cells.add(new RoyalTable.Cell(entry.role()==null?RoyalGraphics.text("undisclosed"):message(entry.online()?"online":"offline"),
+                    if (people) cells.add(new RoyalTable.Cell(entry.role()==null?NationsUiText.royal("undisclosed"):message(entry.online()?"online":"offline"),
                             entry.online()?RoyalGraphics.GREEN:RoyalGraphics.MUTED,true));
-                    RoyalTable.Marker marker=people?(g,x,y,size) -> CitizenFaces.draw(g,entry.id(),x,y,size)
+                    RoyalTable.Marker marker=people?(g,x,y,size) -> PlayerFaces.draw(g,entry.id(),x,y,size)
                             :(g,x,y,size) -> RoyalGraphics.icon(g,RoyalGraphics.Icon.CITY,x,y,size);
                     var row=addRenderableWidget(table.row(i-offset,marker,cells,() -> { selected=entry.id(); rebuildWidgets(); }));
                     row.selected(entry.id().equals(selected));
@@ -232,7 +238,7 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
         if (confirmation==null&&bounds.contentWidth()>=440&&height>=310) {
             int panelLeft=bounds.right()-174;
             RoyalGraphics.panel(g,panelLeft-4,listTop-7,bounds.right()-panelLeft+8,bounds.footerY()-listTop+1);
-            if (tab==Tab.GOVERNMENT && selected()!=null) CitizenFaces.draw(g,selected().id(),panelLeft+2,listTop+3,18);
+            if (tab==Tab.GOVERNMENT && selected()!=null) PlayerFaces.draw(g,selected().id(),panelLeft+2,listTop+3,18);
         }
         Component summary=summary();
         g.drawString(font,ellipsize(font,summary,bounds.contentWidth()),bounds.left(),bounds.y()+27,INK,false);
@@ -246,7 +252,7 @@ public final class KingdomAdministrationScreen extends RoyalScreen {
         }
         if (table!=null) table.header(g,font);
         if (confirmation==null && tab==Tab.GOVERNMENT && selected()!=null && table==null)
-            CitizenFaces.draw(g,selected().id(),bounds.left(),bounds.y()+89,16);
+            PlayerFaces.draw(g,selected().id(),bounds.left(),bounds.y()+89,16);
         super.render(g,mx,my,delta);
     }
 }

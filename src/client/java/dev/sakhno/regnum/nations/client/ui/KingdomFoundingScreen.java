@@ -1,5 +1,8 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.kingdom.KingdomName;
 import dev.sakhno.regnum.nations.kingdom.PoliticalColors;
 import dev.sakhno.regnum.nations.networking.KingdomManagementPayloads.*;
@@ -12,6 +15,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.FittingMultiLineTextWidget;
 import net.minecraft.network.chat.Component;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 
 /** Explicit confirmation shared by native city, city elevation and legacy combined founding. */

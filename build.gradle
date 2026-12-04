@@ -46,7 +46,11 @@ tasks.named('runGameTest') {
 	dependsOn resetGameTestWorld
 }
 
+def regnumUiJar = file(providers.gradleProperty('regnum_ui_jar')
+        .orElse('../regnum-ui/build/libs/regnum-ui-0.1.0.jar').get())
+
 dependencies {
+    modImplementation files(regnumUiJar)
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings loom.officialMojangMappings()

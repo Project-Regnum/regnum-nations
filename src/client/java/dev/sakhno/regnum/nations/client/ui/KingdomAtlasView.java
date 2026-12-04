@@ -1,5 +1,9 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.RoyalTabs;
+import dev.sakhno.regnum.nations.api.client.v1.NationsIdentity;
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.kingdom.PoliticalColors;
 import dev.sakhno.regnum.nations.networking.KingdomManagementPayloads.*;
 import java.util.ArrayList;
@@ -10,6 +14,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 
 /** A composed, read-only kingdom folio inside the existing management/network lifecycle. */
@@ -73,16 +78,15 @@ final class KingdomAtlasView {
             disclosure=new RoyalButton(bounds.left(),bounds.disclosureY(),Math.min(bodyWidth/3-GAP,font.width(recordLabel)+PAD*2),recordLabel,b -> toggle.run());
             widgets.add(disclosure);
             var technical=new ArrayList<Component>();
-            technical.add(text("identity_uuid",kingdom.id().toString()));
             technical.add(text("atlas_raw_anchor",kingdom.capital().toShortString()));
-            technical.add(text("dimension",kingdom.dimension().toString()));
+            technical.add(dimension(kingdom.dimension()));
             technical.add(text("state_anchor",status));
             technical.add(text("sovereign_color",text("color_"+kingdom.color())));
             record=expanded?new Readout(font,bounds.left(),bodyY,bodyWidth-GAP,Math.max(CONTROL,bounds.contentBottom()-bodyY),technical):null;
             if (record!=null) widgets.add(record);
         }
         Component adminLabel=Component.translatable("kingdom_admin.regnum-nations.title");
-        int[] actions=AtlasWidgets.rowWidths(font,bodyWidth,CONTROL*2,text("refresh"),adminLabel,text("close"));
+        int[] actions=RoyalTabs.rowWidths(font,bodyWidth,CONTROL*2,text("refresh"),adminLabel,text("close"));
         int diplomacyWidth=(bodyWidth-2*GAP)/3;
         var diplomacyButton=new RoyalButton(bounds.right()-diplomacyWidth,bounds.disclosureY(),diplomacyWidth,
                 Component.translatable("diplomacy.regnum-nations.title"),b -> diplomacyAction.run());
@@ -113,12 +117,12 @@ final class KingdomAtlasView {
         RoyalGraphics.surface(g,x,y,width,height,RoyalGraphics.Scene.COURT);
         if (kingdom!=null) RoyalGraphics.panel(g,x+pad-5,y+39,width-pad*2+10,headerBottom-y-40);
         g.fill(bounds.left(),y+36,bounds.right(),y+37,AtlasGraphics.ETCH);
-        if (kingdom!=null) RoyalGraphics.heraldry(g,kingdom.id(),color,RoyalGraphics.Icon.CROWN,bannerX,bannerY,43*bannerScale);
+        if (kingdom!=null) RoyalGraphics.heraldry(g, (graphics, bx, by, bw, bh) -> NationsIdentity.drawKingdomArms(graphics, kingdom.id(), bx, by, bw, bh),color,RoyalGraphics.Icon.CROWN,bannerX,bannerY,43*bannerScale);
         g.drawString(font,realmLabel,textX,eyebrowY,AtlasGraphics.LIGHT,false);
         g.pose().pushPose(); g.pose().translate(textX,nameY,0); g.pose().scale(2,2,1);
         g.drawString(font,displayName,0,0,INK,false); g.pose().popPose();
         if (!displayRuler.isEmpty()) g.drawString(font,displayRuler,textX,rulerY,INK,false);
-        Component seat = details==null || details.capital().isEmpty() ? capital : RoyalGraphics.text("seat",details.capital());
+        Component seat = details==null || details.capital().isEmpty() ? capital : NationsUiText.royal("seat",details.capital());
         RoyalGraphics.line(g,font,seat,textX,rulerY+14,textWidth,RoyalGraphics.MUTED);
         if (bannerScale==2) RoyalGraphics.line(g,font,
                 details==null || details.form().isEmpty() ? access : Component.translatable("governance.regnum-nations."+details.form()),
@@ -131,8 +135,8 @@ final class KingdomAtlasView {
                     Component.literal(displayCount),bounds.left(),bodyY-3,w,46);
             RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.CITY,text("atlas_anchor"),
                     Component.literal(displayAnchor),bounds.left()+w+GAP,bodyY-3,w,46);
-            if (details!=null) RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.PEOPLE,RoyalGraphics.text("realm_members"),
-                    RoyalGraphics.text("realm_counts",details.cities(),details.citizens()),bounds.left()+2*(w+GAP),bodyY-3,w,46);
+            if (details!=null) RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.PEOPLE,NationsUiText.royal("realm_members"),
+                    NationsUiText.royal("realm_counts",details.cities(),details.citizens()),bounds.left()+2*(w+GAP),bodyY-3,w,46);
         }
         // Feedback is separate from primary information; full text remains in its hover and narration.
         if (!feedback.getString().isEmpty()) g.drawString(font,ellipsize(font,feedback,feedbackWidth),feedbackX,bounds.footerY()+(CONTROL-LINE)/2,failed?ERROR:MUTED,false);

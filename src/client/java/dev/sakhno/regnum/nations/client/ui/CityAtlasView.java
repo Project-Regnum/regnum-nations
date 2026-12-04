@@ -1,5 +1,8 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.RoyalTabs;
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.kingdom.PoliticalColors;
 import dev.sakhno.regnum.nations.networking.KingdomManagementPayloads.*;
 import java.util.ArrayList;
@@ -10,13 +13,14 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 
-/** Municipal folio and personal-land register composed from the existing bounded city view. */
+/** Municipal folio composed from the existing bounded city view. */
 final class CityAtlasView {
     private final Font font;
     private final CityOverview city;
-    private final boolean territories,expanded;
+    private final boolean expanded;
     private final int x,y,width,height,pad,textX,textWidth,bodyY,column,color,nameScale;
     private final FolioBounds bounds;
     private final int feedbackX,feedbackWidth;
@@ -26,9 +30,9 @@ final class CityAtlasView {
     final Button refresh,initialFocus,disclosure;
     final Readout record;
 
-    CityAtlasView(Font font,int screenWidth,int screenHeight,State state,boolean territories,boolean expanded,
+    CityAtlasView(Font font,int screenWidth,int screenHeight,State state,boolean expanded,
                   Runnable refreshAction,Runnable closeAction,Runnable relocateAction,Runnable citizensAction,IntConsumer navigate,Runnable toggle,boolean loading,boolean failed) {
-        this.font=font; this.territories=territories; this.expanded=expanded;
+        this.font=font; this.expanded=expanded;
         city=state==null?null:state.city();
         bounds=folioBounds(screenWidth,screenHeight,620,256);
         width=bounds.width(); height=bounds.height(); x=bounds.x(); y=bounds.y(); pad=bounds.pad();
@@ -42,27 +46,22 @@ final class CityAtlasView {
         anchor=city==null?Component.empty():Component.translatable("message.regnum-nations.capital."+city.status());
         empty=loading?text("loading"):failed?text("view_error"):text("no_city");
         displayName=ellipsize(font,name,textWidth/nameScale);
-        displayOwner=ellipsize(font,territories&&city!=null?text("claim_count",city.claims()):owner,textWidth);
-        displayAffiliation=ellipsize(font,territories?access:affiliation,textWidth);
-        eyebrow=ellipsize(font,text(territories?"atlas_domain_register":"atlas_city_register"),textWidth);
+        displayOwner=ellipsize(font,owner,textWidth);
+        displayAffiliation=ellipsize(font,affiliation,textWidth);
+        eyebrow=ellipsize(font,text("atlas_city_register"),textWidth);
         claims=city==null?"":Long.toString(city.claims());
         anchorValue=city==null?"":ellipsize(font,text(switch(city.status()) {
             case "present" -> "atlas_anchor_present"; case "missing" -> "atlas_anchor_missing"; default -> "atlas_anchor_unresolved";
         }),column-12);
-        var tabs=AtlasWidgets.tabs(font,x+pad,y+13,width-pad*2,territories?2:0,color,navigate,
+        var tabs=AtlasWidgets.tabs(font,x+pad,y+13,width-pad*2,0,color,navigate,
                 city!=null&&dev.sakhno.regnum.nations.api.client.v1.EconomyUi.available(dev.sakhno.regnum.nations.api.v1.EntityRef.Scope.CITY));
-        widgets.addAll(tabs); initialFocus=tabs.get(territories?Math.min(2,tabs.size()-1):0);
+        widgets.addAll(tabs); initialFocus=tabs.getFirst();
         int bodyWidth=width-pad*2;
         int actionColumns=city==null?1:city.manager()?3:2;
         int actionWidth=(bodyWidth-GAP*(actionColumns-1))/actionColumns;
         Readout technicalRecord=null;
         Button toggleButton=null;
-        if (territories) {
-            Component rules=city==null?empty:text("expansion_rules").copy().append("\n").append(text("capital_rule"));
-            widgets.add(paragraph(font,bounds.left(),bodyY,bodyWidth-GAP,Math.max(CONTROL,bounds.contentBottom()-bodyY),rules));
-            widgets.add(new RoyalButton(bounds.left(),bounds.disclosureY(),Math.min(bodyWidth,font.width(text("open_map"))+PAD*2),
-                    text("open_map"),b -> navigate.accept(3),ButtonStyle.PRIMARY));
-        } else if (city==null) {
+        if (city==null) {
             widgets.add(paragraph(font,bounds.left(),bodyY,bodyWidth-GAP,Math.max(0,bounds.contentBottom()-bodyY),empty));
         } else {
             toggleButton=new RoyalButton(bounds.left(),bounds.disclosureY(),Math.min(actionWidth,font.width(text(expanded?"atlas_record_close":"atlas_record_open"))+PAD*2),
@@ -70,24 +69,22 @@ final class CityAtlasView {
             widgets.add(toggleButton);
             if (expanded) {
                 List<Component> technical=List.of(owner,affiliation,access,text("political_color_value",text("color_"+city.color())),
-                        text("city_anchor",anchor),text("capital_location",dimension(city.dimension()),city.capital().toShortString()),text("identity_uuid",city.id().toString()));
+                        text("city_anchor",anchor),text("capital_location",dimension(city.dimension()),city.capital().toShortString()));
                 technicalRecord=new Readout(font,bounds.left(),bodyY,bodyWidth-GAP,Math.max(CONTROL,bounds.contentBottom()-bodyY),technical);
                 widgets.add(technicalRecord);
             }
         }
         record=technicalRecord; disclosure=toggleButton;
-        if (!territories&&city!=null&&city.manager()) {
+        if (city!=null&&city.manager()) {
             int relocationWidth=Math.min(actionWidth,font.width(Component.translatable("relocation.regnum-nations.title"))+PAD*2);
             widgets.add(new RoyalButton(bounds.right()-relocationWidth,bounds.disclosureY(),relocationWidth,
                     text("relocate"),b -> relocateAction.run()));
         }
-        if (!territories) {
-            int citizensWidth=Math.min(actionWidth,font.width(Component.translatable("citizen_ui.regnum-nations.title"))+PAD*2);
-            int citizensX=city==null?bounds.left():city.manager()?bounds.left()+actionWidth+GAP:bounds.right()-citizensWidth;
-            widgets.add(new RoyalButton(citizensX,bounds.disclosureY(),citizensWidth,
+        int citizensWidth=Math.min(actionWidth,font.width(Component.translatable("citizen_ui.regnum-nations.title"))+PAD*2);
+        int citizensX=city==null?bounds.left():city.manager()?bounds.left()+actionWidth+GAP:bounds.right()-citizensWidth;
+        widgets.add(new RoyalButton(citizensX,bounds.disclosureY(),citizensWidth,
                     Component.translatable("citizen_ui.regnum-nations.title"),b -> citizensAction.run()));
-        }
-        int[] actions=AtlasWidgets.rowWidths(font,bodyWidth,CONTROL*3,text("refresh"),text("close"));
+        int[] actions=RoyalTabs.rowWidths(font,bodyWidth,CONTROL*3,text("refresh"),text("close"));
         refresh=new RoyalButton(bounds.left(),bounds.footerY(),actions[0],text("refresh"),b -> refreshAction.run());
         widgets.add(refresh);
         widgets.add(new RoyalButton(bounds.right()-actions[1],bounds.footerY(),actions[1],text("close"),b -> closeAction.run()));
@@ -95,7 +92,7 @@ final class CityAtlasView {
     }
     List<AbstractWidget> widgets() { return widgets; }
     Component narration() {
-        return text(territories?"atlas_domain_register":"city_section").copy().append(". ").append(name).append(". ").append(owner)
+        return text("city_section").copy().append(". ").append(name).append(". ").append(owner)
                 .append(". ").append(affiliation).append(". ").append(access).append(". ").append(city==null?empty:text("claim_count",city.claims()))
                 .append(". ").append(anchor).append(". ").append(city==null?Component.empty():text("political_color_value",text("color_"+city.color())));
     }
@@ -113,7 +110,7 @@ final class CityAtlasView {
         g.drawString(font,displayOwner,textX,y+78,INK,false);
         g.drawString(font,displayAffiliation,textX,y+91,MUTED,false);
         RoyalGraphics.divider(g,x+pad,y+105,width-pad*2);
-        if (!territories&&city!=null&&!expanded) {
+        if (city!=null&&!expanded) {
             int left=bounds.left(), cardWidth=column-GAP/2, right=bounds.right()-cardWidth;
             RoyalGraphics.statCard(g,font,RoyalGraphics.Icon.LAND,text("atlas_claimed_chunks"),
                     Component.literal(claims),left,bodyY-2,cardWidth,47);

@@ -1,5 +1,8 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.client.heraldry.*;
 import dev.sakhno.regnum.nations.kingdom.Heraldry;
 import dev.sakhno.regnum.nations.kingdom.Heraldry.*;
@@ -11,6 +14,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 
 /** A local draft; only a fresh server-authorized response can commit it. Escape always discards. */

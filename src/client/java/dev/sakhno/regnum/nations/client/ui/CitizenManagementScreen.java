@@ -1,5 +1,11 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.PlayerFaces;
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalTable;
+import dev.sakhno.regnum.ui.client.RoyalAction;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.kingdom.CityRole;
 import dev.sakhno.regnum.nations.networking.CitizenManagementPayloads.*;
 import java.util.ArrayList;
@@ -12,11 +18,12 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 import static dev.sakhno.regnum.nations.networking.CitizenManagementPayloads.PAGE_SIZE;
-import dev.sakhno.regnum.nations.client.ui.RoyalAction.Style;
-import dev.sakhno.regnum.nations.client.ui.RoyalGraphics.Icon;
-import dev.sakhno.regnum.nations.client.ui.RoyalGraphics.Scene;
+import dev.sakhno.regnum.ui.client.RoyalAction.Style;
+import dev.sakhno.regnum.ui.client.RoyalGraphics.Icon;
+import dev.sakhno.regnum.ui.client.RoyalGraphics.Scene;
 
 /** Server snapshots drive availability; buttons submit UUIDs and never assign local membership or roles. */
 public final class CitizenManagementScreen extends RoyalScreen {
@@ -119,7 +126,7 @@ public final class CitizenManagementScreen extends RoyalScreen {
                 offset = Math.clamp(offset, 0, Math.max(0, state.entries().size() - 1));
                 for (int i = offset; i < Math.min(state.entries().size(), offset + visible); i++) {
                     Entry entry = state.entries().get(i);
-                    var row = addRenderableWidget(table.row(i - offset, (g, x, y, size) -> CitizenFaces.draw(g, entry.player(), x, y, size), cells(entry), () -> {
+                    var row = addRenderableWidget(table.row(i - offset, (g, x, y, size) -> PlayerFaces.draw(g, entry.player(), x, y, size), cells(entry), () -> {
                         focusedEntry = entry;
                         selected = entry.id();
                         rebuildWidgets();
@@ -151,7 +158,7 @@ public final class CitizenManagementScreen extends RoyalScreen {
         if (initial) { initial=false; read(); }
     }
 
-    private static Component royal(String key, Object... args) { return RoyalGraphics.text(key, args); }
+    private static Component royal(String key, Object... args) { return NationsUiText.royal(key, args); }
 
     private List<RoyalTable.Cell> cells(Entry entry) {
         boolean invitation = tab == Tab.INBOX || tab == Tab.OUTGOING;
@@ -223,7 +230,9 @@ public final class CitizenManagementScreen extends RoyalScreen {
         rebuildWidgets();
     }
     public void acceptPortraits(dev.sakhno.regnum.nations.networking.CitizenPortraits reply) {
-        if (!invalidated && state != null && reply.sequence() == state.sequence()) CitizenFaces.accept(reply);
+        if (!invalidated && state != null && reply.sequence() == state.sequence()) {
+            for (var portrait : reply.portraits()) PlayerFaces.accept(portrait.player(), portrait.textures());
+        }
     }
 
     public void accept(State reply) {
@@ -339,7 +348,7 @@ public final class CitizenManagementScreen extends RoyalScreen {
             RoyalGraphics.wrapped(g, font, text("select_entry"), x, panelY + 31, w, RoyalGraphics.MUTED);
             return;
         }
-        CitizenFaces.draw(g, entry.player(), x, panelY + 27, 24);
+        PlayerFaces.draw(g, entry.player(), x, panelY + 27, 24);
         RoyalGraphics.heading(g, font, name(entry), x + 29, panelY + 29, w - 29, 1.15f);
         var cells = cells(entry);
         RoyalGraphics.line(g, font, cells.get(1).text(), x + 29, panelY + 43, w - 29, RoyalGraphics.GOLD);

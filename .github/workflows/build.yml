@@ -15,11 +15,15 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: regnum-nations
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          path: regnum-nations
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
       - name: Set up the pinned Temurin compiler and Java test runtime
@@ -35,6 +39,20 @@ jobs:
           distribution: temurin
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - name: Read Regnum UI source lock
+        id: regnum-ui
+        run: sed -n 's/^regnum_ui_commit=/commit=/p' gradle.properties >> "$GITHUB_OUTPUT"
+      - name: Check out pinned Regnum UI source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Project-Regnum/regnum-ui
+          token: ${{ secrets.REGNUM_UI_READ_TOKEN }}
+          ref: ${{ steps.regnum-ui.outputs.commit }}
+          path: regnum-ui
+          persist-credentials: false
+      - name: Build pinned Regnum UI dependency
+        working-directory: regnum-ui
+        run: ./gradlew remapJar --no-daemon --console=plain
       - name: Build and run rule checks and server GameTests
         run: ./gradlew build --no-daemon --console=plain
       - name: Verify packaged metadata and compatibility resources
@@ -43,7 +61,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: regnum-nations
-          path: build/libs/*.jar
+          path: regnum-nations/build/libs/*.jar
           if-no-files-found: error
       - name: Capture diagnostics on failure
         if: failure()
@@ -51,6 +69,6 @@ jobs:
         with:
           name: build-diagnostics
           path: |
-            build/reports/
-            build/run/gameTest/logs/
+            regnum-nations/build/reports/
+            regnum-nations/build/run/gameTest/logs/
           if-no-files-found: ignore

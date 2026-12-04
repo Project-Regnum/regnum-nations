@@ -1,5 +1,9 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalAction;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.networking.GovernancePage;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -8,8 +12,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import java.util.ArrayList;
 import java.util.List;
-import dev.sakhno.regnum.nations.client.ui.RoyalGraphics.Icon;
-import dev.sakhno.regnum.nations.client.ui.RoyalGraphics.Scene;
+import dev.sakhno.regnum.ui.client.RoyalGraphics.Icon;
+import dev.sakhno.regnum.ui.client.RoyalGraphics.Scene;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 
 /** Server-authored pages use the same command handlers as typed ballots. */
@@ -102,7 +107,7 @@ public final class GovernanceScreen extends RoyalScreen {
         if (page.rows().size()>capacity) {
             addRenderableWidget(new RoyalAction(b.left(),b.footerY(),25,CONTROL,KingdomUi.text("back"),Icon.BACK,
                     RoyalAction.Style.ICON,null,() -> { offset=Math.max(0,offset-capacity); rebuildWidgets(); })).active=offset>0;
-            addRenderableWidget(new RoyalAction(b.left()+30,b.footerY(),25,CONTROL,RoyalGraphics.text("next_records"),Icon.NEXT,
+            addRenderableWidget(new RoyalAction(b.left()+30,b.footerY(),25,CONTROL,NationsUiText.royal("next_records"),Icon.NEXT,
                     RoyalAction.Style.ICON,null,() -> { offset+=capacity; rebuildWidgets(); })).active=offset+capacity<page.rows().size();
         }
         addRenderableWidget(new RoyalAction(b.right()-85,b.footerY(),85,CONTROL,Component.translatable("gui.done"),

@@ -1,9 +1,14 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.RoyalTabs;
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalControlButton;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.networking.PoliticalMapPayloads.*;
 import dev.sakhno.regnum.nations.networking.AtlasPayloads;
 import dev.sakhno.regnum.nations.client.terrain.AtlasTerrain;
-import dev.sakhno.regnum.nations.client.ui.RoyalControlButton.Icon;
+import dev.sakhno.regnum.ui.client.RoyalGraphics.Icon;
 import java.util.*;
 import dev.sakhno.regnum.nations.networking.KingdomManagementPayloads;
 import dev.sakhno.regnum.nations.networking.KingdomManagementPayloads.Action;
@@ -15,6 +20,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import org.lwjgl.glfw.GLFW;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -22,7 +28,6 @@ import net.minecraft.network.chat.Component;
 public final class PoliticalMapScreen extends RoyalScreen {
     private static final int MAP_TOP=44,MAP_BOTTOM=63,LEGEND_ROW=16;
     private final KingdomManagementScreen parent;
-    private final net.minecraft.client.gui.screens.Screen returnTo;
     private boolean manageMode;
     private KingdomManagementPayloads.State management;
     private KingdomManagementPayloads.Selection details;
@@ -32,7 +37,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
     private final Map<UUID,AtlasPayloads.MilitaryMarker> military=new HashMap<>();
     private Button refreshButton;
     private RoyalControlButton modeButton;
-    private RoyalControlButton layersButton;
+    private AtlasLayerButton layersButton;
     private MapCanvas canvas;
     private Component actionHint=Component.empty();
     private boolean actionFailed;
@@ -60,10 +65,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
     private int right,bottom,legendX,legendWidth,legendListY,legendKeyY,toolbarY,inspectorY,headerTextWidth;
     public PoliticalMapScreen() { this(null,false); }
     public PoliticalMapScreen(KingdomManagementScreen parent, boolean manageMode) {
-        this(parent,manageMode,parent);
-    }
-    public PoliticalMapScreen(KingdomManagementScreen parent,boolean manageMode,net.minecraft.client.gui.screens.Screen returnTo) {
-        super(text("title")); this.parent = parent; this.returnTo=returnTo; this.manageMode = manageMode;
+        super(text("title")); this.parent = parent; this.manageMode = manageMode;
         management = parent == null ? null : parent.state();
         if (management != null) {
             ownSettlement=management.ownSettlement(); viewedCity=management.city()==null?null:management.city().id();
@@ -80,12 +82,12 @@ public final class PoliticalMapScreen extends RoyalScreen {
         layoutCenterX=Double.NaN;
         canvas=addRenderableWidget(new MapCanvas());
         Component back=KingdomUi.text("back_kingdom"),view=KingdomUi.text("mode_view"),manage=KingdomUi.text("mode_manage");
-        int[] navigation=AtlasWidgets.rowWidths(font,(width-MARGIN*2)/2,CONTROL*2,back,font.width(manage)>font.width(view)?manage:view);
+        int[] navigation=RoyalTabs.rowWidths(font,(width-MARGIN*2)/2,CONTROL*2,back,font.width(manage)>font.width(view)?manage:view);
         int navigationX=width-MARGIN-CONTROL-GAP-navigation[0]-GAP-navigation[1],navigationY=top-CONTROL-MARGIN;
         headerTextWidth=navigationX-GAP-MARGIN*2;
-        addRenderableWidget(new RoyalControlButton(navigationX,navigationY,navigation[0],back,Icon.NONE,false,b -> showOverview()))
+        addRenderableWidget(new RoyalControlButton(navigationX,navigationY,navigation[0],back,null,false,b -> showOverview()))
                 .setTooltip(Tooltip.create(back));
-        modeButton = addRenderableWidget(new RoyalControlButton(navigationX+navigation[0]+GAP,navigationY,navigation[1],KingdomUi.text(manageMode ? "mode_manage" : "mode_view"),Icon.NONE,false,b -> {
+        modeButton = addRenderableWidget(new RoyalControlButton(navigationX+navigation[0]+GAP,navigationY,navigation[1],KingdomUi.text(manageMode ? "mode_manage" : "mode_view"),null,false,b -> {
             manageMode = !manageMode;
             modeButton.setMessage(KingdomUi.text(manageMode ? "mode_manage" : "mode_view"));
             modeButton.selected(true);
@@ -94,17 +96,17 @@ public final class PoliticalMapScreen extends RoyalScreen {
         modeButton.selected(true);
         modeButton.setTooltip(Tooltip.create(KingdomUi.text("mode_hint")));
         int actionWidth=Math.min((width-MARGIN*2)/3,Math.max(CONTROL*4,Math.max(font.width(KingdomUi.text("claim")),font.width(KingdomUi.text("unclaim")))+PAD*2));
-        territoryAction = addRenderableWidget(new RoyalControlButton(width-MARGIN-actionWidth,inspectorY+2,actionWidth,KingdomUi.text("claim"),Icon.NONE,false,
+        territoryAction = addRenderableWidget(new RoyalControlButton(width-MARGIN-actionWidth,inspectorY+2,actionWidth,KingdomUi.text("claim"),null,false,
                 b -> sendDetails(releasing() ? Action.UNCLAIM : Action.CLAIM)));
         territoryAction.active = false; territoryAction.visible = manageMode;
         territoryAction.style(releasing()?ButtonStyle.DANGER:ButtonStyle.PRIMARY);
         selectedContext=addRenderableWidget(new RoyalControlButton(width-MARGIN-actionWidth*(manageMode?2:1)-GAP,inspectorY+2,actionWidth,
-                text("open_city"),Icon.NONE,false,b -> openSelectionContext()));
+                text("open_city"),null,false,b -> openSelectionContext()));
         // Keep the zoom tools close together, with wider space between functional groups.
         int groupGap=GAP+2,zoomGap=2;
         Component diplomacyLabel=DiplomacyScreen.message("title");
         int diplomacyWidth=font.width(diplomacyLabel)+12;
-        int flexibleWidth=width-MARGIN*2-CONTROL*3-groupGap*2-zoomGap*2-diplomacyWidth-GAP;
+        int flexibleWidth=width-MARGIN*2-CONTROL*4-groupGap*3-zoomGap*2-diplomacyWidth-GAP;
         int fitWidth=Math.min(Math.max(CONTROL*2,font.width(text("fit"))+16),flexibleWidth/2);
         int layersWidth=Math.min(Math.max(CONTROL*3,font.width(text("layers"))+32),flexibleWidth-fitWidth);
         int toolX=MARGIN;
@@ -113,18 +115,18 @@ public final class PoliticalMapScreen extends RoyalScreen {
         }));
         refreshButton.setTooltip(Tooltip.create(text("refresh")));
         toolX+=CONTROL+groupGap;
-        Button out=addRenderableWidget(new RoyalControlButton(toolX,toolbarY,CONTROL,KingdomUi.text("zoom_out"),Icon.MINUS,true,
+        Button out=addRenderableWidget(new RoyalControlButton(toolX,toolbarY,CONTROL,KingdomUi.text("zoom_out"),Icon.REMOVE,true,
                 b -> zoom=Math.max(MIN_ZOOM,zoom/1.25)));
         out.setTooltip(Tooltip.create(KingdomUi.text("zoom_out")));
         toolX+=CONTROL+zoomGap;
-        Button in=addRenderableWidget(new RoyalControlButton(toolX,toolbarY,CONTROL,KingdomUi.text("zoom_in"),Icon.PLUS,true,
+        Button in=addRenderableWidget(new RoyalControlButton(toolX,toolbarY,CONTROL,KingdomUi.text("zoom_in"),Icon.ADD,true,
                 b -> zoom=Math.min(MAX_ZOOM,zoom*1.25)));
         in.setTooltip(Tooltip.create(KingdomUi.text("zoom_in")));
         toolX+=CONTROL+zoomGap;
-        addRenderableWidget(new RoyalControlButton(toolX,toolbarY,fitWidth,text("fit"),Icon.NONE,false,b -> fitClaims()))
+        addRenderableWidget(new RoyalControlButton(toolX,toolbarY,fitWidth,text("fit"),null,false,b -> fitClaims()))
                 .setTooltip(Tooltip.create(KingdomUi.text("map_keyboard")));
         toolX+=fitWidth+groupGap;
-        layersButton=addRenderableWidget(new RoyalControlButton(toolX,toolbarY,layersWidth,text("layers"),Icon.LAYERS,false,b -> {
+        layersButton=addRenderableWidget(new AtlasLayerButton(toolX,toolbarY,layersWidth,text("layers"),b -> {
             layer=(layer+1)%4;
             updateLayerButton(); updateContext();
         }));
@@ -132,6 +134,15 @@ public final class PoliticalMapScreen extends RoyalScreen {
         diplomacy=addRenderableWidget(new RoyalButton(width-MARGIN-diplomacyWidth,toolbarY,diplomacyWidth,diplomacyLabel,
                 b -> minecraft.setScreen(new DiplomacyScreen(this,selectedPolity()))));
         updateContext();
+        addRenderableWidget(new RoyalControlButton(toolX + layersWidth + groupGap, toolbarY, CONTROL,
+                Component.translatable("territory.regnum-nations.atlas_title"), RoyalGraphics.Icon.LAND, true,
+                b -> {
+                    if (minecraft.player == null || minecraft.level == null) return;
+                    var position = minecraft.player.chunkPosition();
+                    minecraft.setScreen(new AtlasTerritoryScreen(this,
+                            selected ? selectedDimension : minecraft.level.dimension().location(),
+                            selected ? selectedX : position.x, selected ? selectedZ : position.z));
+                }));
         addRenderableWidget(new RoyalControlButton(width-MARGIN-CONTROL,MARGIN,CONTROL,text("back"),Icon.CLOSE,true,b -> onClose()))
                 .setTooltip(Tooltip.create(text("back")));
         setInitialFocus(canvas);
@@ -620,7 +631,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
             atlasTooltip(g,text("legend_hint"),mx,my);
     }
     private void atlasTooltip(GuiGraphics g,Component value,int mx,int my) {
-        KingdomUi.tooltip(g,font,font.split(value,Math.max(40,Math.min(260,width-24))),mx,my,(height-20)/LINE);
+        RegnumUi.tooltip(g,font,font.split(value,Math.max(40,Math.min(260,width-24))),mx,my,(height-20)/LINE);
     }
     @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
         if (x > right+7 && x < width-8 && y >= top && y < bottom) {
@@ -674,7 +685,7 @@ public final class PoliticalMapScreen extends RoyalScreen {
         boolean mutation = action == Action.CLAIM || action == Action.UNCLAIM;
         if (!mutation && !KingdomUi.canRead()) { needsDetails = true; return; }
         if (mutation && (!manageMode || !territoryAction.active || !KingdomUi.canMutate())) return;
-        if (mutation) { minecraft.setScreen(new TerritoryScreen(this,selectedDimension,selectedX,selectedZ)); return; }
+        if (mutation) { minecraft.setScreen(new AtlasTerritoryScreen(this,selectedDimension,selectedX,selectedZ)); return; }
         if (!ClientPlayNetworking.canSend(KingdomManagementPayloads.Request.TYPE)) { needsDetails = false; feedback = KingdomUi.text("unavailable"); return; }
         needsDetails = false; detailsSequence = KingdomUi.nextSequence();
         detailsAt = detailsRequested = System.currentTimeMillis();
@@ -805,14 +816,12 @@ public final class PoliticalMapScreen extends RoyalScreen {
         }
     }
     private void showOverview() {
-        if (returnTo instanceof TerritoryScreen territory) { territory.invalidate(); minecraft.setScreen(territory); return; }
         // Reopen with a fresh on-demand read, including actions completed after navigation.
         KingdomManagementScreen menu = parent == null ? new KingdomManagementScreen(management) : parent;
         menu.refreshOnOpen(); minecraft.setScreen(menu);
     }
     @Override public void onClose() {
-        if (returnTo instanceof TerritoryScreen territory) { territory.invalidate(); minecraft.setScreen(territory); }
-        else if (parent == null) minecraft.setScreen(null);
+        if (parent == null) minecraft.setScreen(null);
         else { parent.refreshOnOpen(); minecraft.setScreen(parent); }
     }
 }

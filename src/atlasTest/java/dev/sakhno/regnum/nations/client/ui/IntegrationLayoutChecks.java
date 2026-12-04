@@ -1,5 +1,7 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.SectionSelectionScreen;
 import dev.sakhno.regnum.nations.RegnumNations;
 import dev.sakhno.regnum.nations.api.v1.*;
 import dev.sakhno.regnum.nations.api.client.v1.*;
@@ -141,7 +143,7 @@ public final class IntegrationLayoutChecks implements ClientModInitializer {
     }
     private void checkExtras(Minecraft mc,int[] size) throws Exception {
         var parent=parent(true);
-        var territory=new TerritoryScreen(parent); set(territory,"initial",false); check(mc,territory,size,false);
+        var territory=new AtlasTerritoryScreen(new PoliticalMapScreen(parent,false),net.minecraft.world.level.Level.OVERWORLD.location(),0,0); set(territory,"initial",false); check(mc,territory,size,false);
         var noCity=new KingdomManagementPayloads.State(0,KingdomManagementPayloads.OPEN_CITY_MENU,
                 null,null,null,null,"",false,null,null);
         check(mc,new KingdomManagementScreen(noCity),size,false);
@@ -152,12 +154,12 @@ public final class IntegrationLayoutChecks implements ClientModInitializer {
                 List.of(rival),"",false,EnumSet.allOf(KingdomPermission.class)));
         set(diplomacy,"profile",new InterstatePayloads.Profile(42,TARGET,"Olena","republic",List.of("Ally"),List.of("Partner"),List.of("Enemy"),1,2));
         check(mc,diplomacy,size,false);
-        for (var button:diplomacy.children().stream().filter(KingdomUi.RoyalButton.class::isInstance).map(KingdomUi.RoyalButton.class::cast).toList()) {
+        for (var button:diplomacy.children().stream().filter(RegnumUi.RoyalButton.class::isInstance).map(RegnumUi.RoyalButton.class::cast).toList()) {
             require(mc.font.width(button.getMessage())<=button.getWidth()-12,"Diplomacy control must fit: "+button.getMessage().getString());
         }
         var confirm=new NationsConfirmationScreen(parent,Component.literal("Confirm"),Component.literal("Long consequence. ".repeat(150)),true,() -> {});
         check(mc,confirm,size,false);
-        require(((AbstractWidget)confirm.getFocused()).getMessage().equals(KingdomUi.text("cancel")),"Confirmation starts on Cancel");
+        require(((AbstractWidget)confirm.getFocused()).getMessage().equals(Component.translatable("ui.regnum-ui.cancel")),"Confirmation starts on Cancel");
         check(mc,new SectionSelectionScreen(parent,Arrays.stream(WarfarePayloads.Tab.values()).map(t -> WarfareScreen.message("tab."+t.name().toLowerCase(Locale.ROOT))).toList(),i -> {}),size,false);
         for (var tab:WarfarePayloads.Tab.values()) for (boolean empty:List.of(true,false)) for (boolean selected:List.of(true,false)) {
             var screen=new WarfareScreen(new DiplomacyScreen(parent),null,tab); set(screen,"initial",false);

@@ -1,5 +1,9 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.SectionSelectionScreen;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.RegnumNations;
 import dev.sakhno.regnum.nations.api.v1.*;
 import dev.sakhno.regnum.nations.api.client.v1.*;
@@ -10,6 +14,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 
 /** Nations owns political identity/navigation; registered providers own every financial screen. */
@@ -152,7 +157,7 @@ public final class EconomyScreen extends RoyalScreen {
             NationsIdentity.draw(g, font, context.entity(), bounds.left(), bounds.y() + 41, bounds.contentWidth());
             g.drawString(font, ellipsize(font, message("role", message("role." + context.role().toLowerCase(Locale.ROOT))), bounds.contentWidth()-34), bounds.left()+34, bounds.y()+69, MUTED, false);
         }
-        KingdomUi.feedback(g, font, feedback, bounds.left(), bounds.footerY() - LINE - GAP, bounds.contentWidth(),
+        RegnumUi.feedback(g, font, feedback, bounds.left(), bounds.footerY() - LINE - GAP, bounds.contentWidth(),
                 failed ? Feedback.ERROR : received != 0 ? Feedback.SUCCESS : Feedback.NEUTRAL);
         super.render(g, mx, my, delta);
     }

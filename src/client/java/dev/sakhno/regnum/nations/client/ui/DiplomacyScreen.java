@@ -1,5 +1,10 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.UiFormats;
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalTable;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.kingdom.DiplomacyData.Relation;
 import dev.sakhno.regnum.nations.kingdom.DiplomacyData.ProposalType;
 import dev.sakhno.regnum.nations.api.client.v1.NationsIdentity;
@@ -14,6 +19,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 import static dev.sakhno.regnum.nations.networking.InterstatePayloads.PAGE_SIZE;
 
@@ -93,9 +99,9 @@ public final class DiplomacyScreen extends RoyalScreen {
             } else {
                 boolean charterColumn=w>=370;
                 table=charterColumn?new RoyalTable(bounds.left(),listTop-RoyalTable.HEADER,w,
-                        List.of(text("kingdom_section"),RoyalGraphics.text("charter"),RoyalGraphics.text("relation")),23,w*2/5,w*7/10,w)
+                        List.of(text("kingdom_section"),NationsUiText.royal("charter"),NationsUiText.royal("relation")),23,w*2/5,w*7/10,w)
                         :new RoyalTable(bounds.left(),listTop-RoyalTable.HEADER,w,
-                                List.of(text("kingdom_section"),RoyalGraphics.text("relation")),23,w*3/5,w);
+                                List.of(text("kingdom_section"),NationsUiText.royal("relation")),23,w*3/5,w);
                 visible=Math.clamp((actionsY-listTop-GAP)/RoyalTable.ROW,1,PAGE_SIZE);
                 if (state==null||state.entries().isEmpty())
                     addRenderableWidget(paragraph(font,bounds.left()+6,listTop+5,w-12,Math.max(CONTROL,actionsY-listTop-9),message("empty")));
@@ -137,7 +143,7 @@ public final class DiplomacyScreen extends RoyalScreen {
     }
     private Component relation(Entry e) {
         Component status=state.kingdom()==null?message("no_relation"):message("relation."+key(e.relation()));
-        if (inTruce(e)) status=RoyalGraphics.text("truce");
+        if (inTruce(e)) status=NationsUiText.royal("truce");
         if (e.invitation()!=null) return status.copy().append(" · ").append(message(e.incoming()?"incoming":"outgoing"));
         return status;
     }
@@ -159,7 +165,7 @@ public final class DiplomacyScreen extends RoyalScreen {
 
     private Component government(UUID id) {
         var record=presentation.get(id);
-        if (record==null) return RoyalGraphics.text("undisclosed");
+        if (record==null) return NationsUiText.royal("undisclosed");
         return record.form().equals("independent")?message("profile.independent"):Component.translatable("governance.regnum-nations."+record.form());
     }
 
@@ -173,7 +179,7 @@ public final class DiplomacyScreen extends RoyalScreen {
 
     private Component details(Entry e) {
         var text=message("row",e.name(),relation(e)).copy();
-        if (inTruce(e)) text.append("\n").append(RoyalGraphics.text("truce_until",date(presentation.get(e.kingdom()).truceUntil())));
+        if (inTruce(e)) text.append("\n").append(NationsUiText.royal("truce_until",date(presentation.get(e.kingdom()).truceUntil())));
         if (profile!=null&&profile.polity().equals(e.kingdom())) {
             var form=profile.form().equals("independent")?message("profile.independent"):Component.translatable("governance.regnum-nations."+profile.form());
             text.append("\n").append(form);
@@ -199,7 +205,7 @@ public final class DiplomacyScreen extends RoyalScreen {
         return text;
     }
     private static String date(long time) {
-        return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z").withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.ofEpochMilli(time));
+        return UiFormats.timestamp(time, java.time.ZoneId.systemDefault());
     }
     private void openDetail(Entry entry) {
         returnPage=page; returnOffset=offset;
@@ -343,7 +349,7 @@ public final class DiplomacyScreen extends RoyalScreen {
             RoyalGraphics.badge(g,font,relation(selected()),bounds.right()-8,listTop+7,bounds.contentWidth()/3,relationColor(selected()));
         } else if (confirmation!=null) {
             RoyalGraphics.panel(g,bounds.left()-5,listTop-26,bounds.contentWidth()+10,bounds.footerY()-listTop-3);
-            RoyalGraphics.ribbon(g,font,RoyalGraphics.text("treaty_review"),bounds.left()+3,listTop-22,bounds.contentWidth()-6);
+            RoyalGraphics.ribbon(g,font,NationsUiText.royal("treaty_review"),bounds.left()+3,listTop-22,bounds.contentWidth()-6);
         }
         super.render(g,mx,my,delta);
     }

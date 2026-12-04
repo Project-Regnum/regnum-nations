@@ -1,4 +1,6 @@
 # Regnum Nations
+
+The Royal Interface foundation build requires [Regnum UI 0.1.0](https://github.com/Project-Regnum/regnum-ui/releases/tag/v0.1.0) alongside Nations on the client and dedicated server. The political atlas is the territory destination. Its land icon opens territory records, including claims and demands.
 [Sovereignty & Conquest 0.14](docs/sovereignty-conquest-v0.14.md)
 
 [Governments, elections, councils and city administration](docs/governance.md)
@@ -151,3 +153,7 @@ atlas continues to show cities and claims. Its legacy dungeon channels now
 return empty marker lists. Sites previously reserved by World dungeons follow
 ordinary Nations territory rules. Install matching server and client builds and
 keep the legacy registry IDs, world data and command aliases when upgrading.
+
+CI checks out the Regnum UI revision in `regnum_ui_commit`. Configure
+`REGNUM_UI_READ_TOKEN` in Actions with read access scoped to the private
+Regnum UI repository. Local builds use the sibling JAR or `-Pregnum_ui_jar=<jar>`.

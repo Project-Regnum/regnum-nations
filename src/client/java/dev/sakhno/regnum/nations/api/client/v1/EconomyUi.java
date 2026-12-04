@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Small client-only panel registry. Registration occurs during client initialization.
  * Navigation appears only when provider IDs match the connected server's capabilities.
- * Reusable visual primitives are in client.ui.KingdomUi, RoyalScreen and NationsConfirmationScreen.
+ * Reusable visual primitives are supplied by Regnum UI.
  */
 public final class EconomyUi {
     private record Registration(ResourceLocation provider, EconomyPanel panel) { }

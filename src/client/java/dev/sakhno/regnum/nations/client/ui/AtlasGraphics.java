@@ -4,11 +4,12 @@ import dev.sakhno.regnum.nations.RegnumNations;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import com.mojang.math.Axis;
+import dev.sakhno.regnum.ui.client.RegnumUi;
 
 /** Pixel markers and fog for the political map. */
 final class AtlasGraphics {
-    static final int LEATHER=0xff101714, PAPER=0xff252926, BRASS=0xffa78e61;
-    static final int ETCH=0xff595c4a, RULE=0xff77715a, SHADOW=0xff171e1b, LIGHT=0xffd3bc89;
+    static final int LEATHER=0xff101714, PAPER=RegnumUi.PANEL, BRASS=RegnumUi.BRASS;
+    static final int ETCH=RegnumUi.BORDER, RULE=0xff77715a, SHADOW=RegnumUi.RECESS, LIGHT=0xffd3bc89;
     private static final ResourceLocation ORNAMENTS=RegnumNations.id("textures/gui/atlas/ornaments.png");
     private AtlasGraphics() { }
 

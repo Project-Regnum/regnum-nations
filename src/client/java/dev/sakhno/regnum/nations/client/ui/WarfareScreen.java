@@ -1,5 +1,10 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.UiFormats;
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalTable;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.kingdom.KingdomPermission;
 import dev.sakhno.regnum.nations.kingdom.WarfareData.*;
 import dev.sakhno.regnum.nations.networking.WarfarePayloads.*;
@@ -9,6 +14,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 import static dev.sakhno.regnum.nations.networking.WarfarePayloads.PAGE_SIZE;
 
@@ -68,7 +74,7 @@ public final class WarfareScreen extends RoyalScreen {
             }
             button(bounds.left(),actionsY+CONTROL+GAP,third,message("back"),() -> { selected=null; rebuildWidgets(); },() -> !busy(),ButtonStyle.NORMAL);
         } else {
-            table=new RoyalTable(bounds.left(),top,w,List.of(RoyalGraphics.text("military_record"),RoyalGraphics.text("presence")),
+            table=new RoyalTable(bounds.left(),top,w,List.of(NationsUiText.royal("military_record"),NationsUiText.royal("presence")),
                     23,w*3/5,w);
             visible=Math.clamp((actionsY-table.bodyY()-GAP)/RoyalTable.ROW,1,PAGE_SIZE);
             if (state==null||state.entries().isEmpty()) addRenderableWidget(paragraph(font,bounds.left()+5,table.bodyY()+4,w-10,
@@ -77,8 +83,8 @@ public final class WarfareScreen extends RoyalScreen {
                 var entry=state.entries().get(i);
                 Component title=tab==Tab.WARS||tab==Tab.PEACE
                         ? message("war_row",entry.attackerName(),entry.defenderName()) : Component.literal(entry.cityName());
-                Component status=entry.offer()!=null?RoyalGraphics.text("peace_terms")
-                        :entry.pendingConquest()?RoyalGraphics.text("occupied")
+                Component status=entry.offer()!=null?NationsUiText.royal("peace_terms")
+                        :entry.pendingConquest()?NationsUiText.royal("occupied")
                         :entry.state()==null?message("eligible"):message("state."+key(entry.state()));
                 var row=addRenderableWidget(table.row(i-offset,recordIcon(),List.of(new RoyalTable.Cell(title,RoyalGraphics.INK,false),
                         new RoyalTable.Cell(status,entry.state()==State.ACTIVE?RoyalGraphics.RED:RoyalGraphics.GOLD,true)),
@@ -115,12 +121,12 @@ public final class WarfareScreen extends RoyalScreen {
         drawPolity(g,entry.defender(),x+w-24,y+5,entry.defenderName(),x+half+12,nameWidth);
         RoyalGraphics.icon(g,emblem,x+half-8,y+6,16);
         RoyalGraphics.divider(g,x+6,y+27,w-12);
-        if (documentRibbon) RoyalGraphics.ribbon(g,font,RoyalGraphics.text("peace_terms"),x+9,y+30,w-18);
+        if (documentRibbon) RoyalGraphics.ribbon(g,font,NationsUiText.royal("peace_terms"),x+9,y+30,w-18);
         if (showControl) {
             int gauge=(w-35)/2;
-            progress(g,x+9,y+31,gauge,RoyalGraphics.text("siege_capture",entry.progress(),entry.captureSeconds()),
+            progress(g,x+9,y+31,gauge,NationsUiText.royal("siege_capture",entry.progress(),entry.captureSeconds()),
                     entry.progress(),entry.captureSeconds(),RoyalGraphics.RED);
-            progress(g,x+w-9-gauge,y+31,gauge,RoyalGraphics.text("siege_defence",entry.defenseProgress(),entry.defenseSeconds()),
+            progress(g,x+w-9-gauge,y+31,gauge,NationsUiText.royal("siege_defence",entry.defenseProgress(),entry.defenseSeconds()),
                     entry.defenseProgress(),entry.defenseSeconds(),RoyalGraphics.GREEN);
         }
     }
@@ -136,7 +142,7 @@ public final class WarfareScreen extends RoyalScreen {
     }
 
     private Component details(Entry e) {
-        var result=e.offer()!=null&&!documentRibbon?RoyalGraphics.text("peace_terms").copy():e.city()!=null
+        var result=e.offer()!=null&&!documentRibbon?NationsUiText.royal("peace_terms").copy():e.city()!=null
                 ?message("target_city",e.cityName()).copy():message("war_row",e.attackerName(),e.defenderName()).copy();
         if (e.offer()!=null&&!documentRibbon&&e.city()!=null) result.append("\n").append(message("target_city",e.cityName()));
         if (e.objective()!=null) result.append("\n").append(message("objective."+key(e.objective())));
@@ -158,7 +164,7 @@ public final class WarfareScreen extends RoyalScreen {
         return result;
     }
     private static String date(long at) {
-        return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z").withZone(java.time.ZoneId.of("UTC")).format(java.time.Instant.ofEpochMilli(at));
+        return UiFormats.timestamp(at, java.time.ZoneId.of("UTC"));
     }
     private List<Action> actions(Entry e) {
         if (state==null) return List.of();
@@ -205,7 +211,7 @@ public final class WarfareScreen extends RoyalScreen {
         PeaceOffer offer=entry.offer();
         var terms=offer.outcome()==PeaceOutcome.BATCH_CESSION?batchDetails(offer.cities())
                 :message("term."+key(offer.outcome()),entry.cityName(),offer.sovereign());
-        return terms.copy().append("\n").append(message("truce_seconds",offer.truceSeconds()))
+        return terms.copy().append("\n").append(message("truce_duration",UiFormats.duration(offer.truceSeconds())))
                 .append("\n").append(message("offer_expires",date(offer.expiresAt())))
                 .append("\n").append(message("both_approve"));
     }

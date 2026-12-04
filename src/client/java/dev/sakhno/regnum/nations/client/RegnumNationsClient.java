@@ -48,7 +48,6 @@ public class RegnumNationsClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(dev.sakhno.regnum.nations.networking.ObeliskRelocationPayloads.Reply.TYPE,(payload,context) -> {
             if (context.client().screen instanceof dev.sakhno.regnum.nations.client.ui.ObeliskRelocationScreen screen) screen.accept(payload);
         });
-        dev.sakhno.regnum.nations.client.ui.CitizenFaces.initialize();
         ClientPlayNetworking.registerGlobalReceiver(dev.sakhno.regnum.nations.networking.CitizenPortraits.TYPE, (payload, context) -> {
             if (context.client().screen instanceof dev.sakhno.regnum.nations.client.ui.CitizenManagementScreen screen) screen.acceptPortraits(payload);
         });
@@ -71,7 +70,7 @@ public class RegnumNationsClient implements ClientModInitializer {
             if (context.client().screen instanceof dev.sakhno.regnum.nations.client.ui.WarfareScreen screen) screen.accept(payload);
         });
         ClientPlayNetworking.registerGlobalReceiver(dev.sakhno.regnum.nations.networking.TerritoryPayloads.State.TYPE,(payload,context) -> {
-            if (context.client().screen instanceof dev.sakhno.regnum.nations.client.ui.TerritoryScreen screen) screen.accept(payload);
+            if (context.client().screen instanceof dev.sakhno.regnum.nations.client.ui.AtlasTerritoryScreen screen) screen.accept(payload);
         });
         ClientPlayNetworking.registerGlobalReceiver(KingdomManagementPayloads.OverviewDetails.TYPE,(payload,context) -> {
             if (context.client().screen instanceof KingdomManagementScreen menu) menu.acceptOverview(payload);
@@ -82,7 +81,7 @@ public class RegnumNationsClient implements ClientModInitializer {
             if (payload.intent() == KingdomManagementPayloads.INVALIDATE) {
                 // A confirmation must not hide an authority or objective invalidation.
                 if (client.screen instanceof dev.sakhno.regnum.nations.client.ui.NationsConfirmationScreen confirmation) confirmation.onClose();
-                if (client.screen instanceof dev.sakhno.regnum.nations.client.ui.TerritoryScreen territory) territory.invalidate();
+                if (client.screen instanceof dev.sakhno.regnum.nations.client.ui.AtlasTerritoryScreen territory) territory.invalidate();
                 else if (client.screen instanceof dev.sakhno.regnum.nations.client.ui.EconomyScreen economy) economy.invalidate();
                 else if (client.screen instanceof KingdomManagementScreen menu) menu.invalidate();
                 else if (client.screen instanceof PoliticalMapScreen map) map.invalidate();

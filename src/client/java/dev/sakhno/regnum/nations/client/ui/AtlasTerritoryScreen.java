@@ -1,20 +1,26 @@
 package dev.sakhno.regnum.nations.client.ui;
 
+import dev.sakhno.regnum.ui.client.UiFormats;
+import dev.sakhno.regnum.ui.client.RegnumUi;
+import dev.sakhno.regnum.ui.client.RoyalScreen;
+import dev.sakhno.regnum.ui.client.RoyalTable;
+import dev.sakhno.regnum.ui.client.RoyalAction;
+import dev.sakhno.regnum.ui.client.RoyalGraphics;
 import dev.sakhno.regnum.nations.networking.TerritoryPayloads.*;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import static dev.sakhno.regnum.ui.client.RegnumUi.*;
 import static dev.sakhno.regnum.nations.client.ui.KingdomUi.*;
 import static dev.sakhno.regnum.nations.networking.TerritoryPayloads.PAGE_SIZE;
 
 /** Territory folio: server snapshots, local adjacency preview and explicit destructive confirmation. */
-public final class TerritoryScreen extends RoyalScreen {
-    private final Screen parent;
+public final class AtlasTerritoryScreen extends RoyalScreen {
+    private final PoliticalMapScreen parent;
     private State state;
     private Tab tab=Tab.LOCAL;
     private int page,sequence,offset,visible=PAGE_SIZE;
@@ -28,8 +34,13 @@ public final class TerritoryScreen extends RoyalScreen {
     private RoyalTable table;
     private Component feedback=text("loading");
     private final List<Runnable> availability=new ArrayList<>();
-    public TerritoryScreen(Screen parent) { super(message("title")); this.parent=parent; }
-    public TerritoryScreen(Screen parent,ResourceLocation dimension,int x,int z) { this(parent); this.dimension=dimension; this.x=x; this.z=z; }
+    AtlasTerritoryScreen(PoliticalMapScreen parent, ResourceLocation dimension, int x, int z) {
+        super(message("atlas_title"));
+        this.parent = parent;
+        this.dimension = dimension;
+        this.x = x;
+        this.z = z;
+    }
     private static Component message(String key,Object... args) { return Component.translatable("territory.regnum-nations."+key,args); }
     private static String key(Enum<?> value) { return value.name().toLowerCase(Locale.ROOT); }
     private boolean busy() { return sent!=0||queued; }
@@ -42,8 +53,6 @@ public final class TerritoryScreen extends RoyalScreen {
     private void button(int x,int y,int w,Component label,Runnable action,BooleanSupplier enabled,ButtonStyle style) { button(x,y,w,CONTROL,label,action,enabled,style); }
     @Override protected void init() {
         availability.clear(); table=null; bounds=folioBounds(width,height,680,380); int w=bounds.contentWidth();
-        button(bounds.right()-116,bounds.y()+8,116,message("map"),
-                () -> minecraft.setScreen(new PoliticalMapScreen(null,false,this)),() -> !busy()&&confirmation==null,ButtonStyle.PRIMARY);
         sections(bounds.left(),bounds.y()+48,w,tab,Tab.values(),value -> message("tab."+key(value)),value -> {
             tab=value; page=offset=0; selectedDemand=null; demand=null; confirmation=null; read();
         },control -> { addRenderableWidget(control); availability.add(() -> control.active=!busy()&&confirmation==null&&(control.getMessage().equals(message("tab."+key(Tab.KINGDOM)))?state!=null&&state.kingdom()!=null:true)); },() -> !busy()&&confirmation==null);
@@ -69,8 +78,8 @@ public final class TerritoryScreen extends RoyalScreen {
             }
             addRenderableWidget(paragraph(font,detailX,top,w-grid-GAP*2,bodyHeight,details()));
         } else if (state!=null) {
-            table=new RoyalTable(bounds.left(),top,w,List.of(RoyalGraphics.text("territorial_record"),
-                    RoyalGraphics.text("record_detail")),23,w/2,w);
+            table=new RoyalTable(bounds.left(),top,w,List.of(NationsUiText.royal("territorial_record"),
+                    NationsUiText.royal("record_detail")),23,w/2,w);
             visible=Math.clamp((bodyHeight-CONTROL-GAP-RoyalTable.HEADER)/RoyalTable.ROW,1,PAGE_SIZE);
             int total=tab==Tab.CITY?state.cells().size():tab==Tab.KINGDOM?state.cities().size():state.demands().size();
             offset=Math.clamp(offset,0,Math.max(0,total-1));
@@ -80,12 +89,12 @@ public final class TerritoryScreen extends RoyalScreen {
                 if (tab==Tab.CITY) {
                     Cell c=state.cells().get(i);
                     label=Component.literal(c.x()+", "+c.z());
-                    detail=RoyalGraphics.text("border_disputes",c.foreignEdges(),c.disputes());
+                    detail=NationsUiText.royal("border_disputes",c.foreignEdges(),c.disputes());
                     open=() -> { tab=Tab.LOCAL; select(c); };
                 } else if (tab==Tab.KINGDOM) {
                     CityEntry c=state.cities().get(i);
                     label=Component.literal(c.name());
-                    detail=RoyalGraphics.text("claims_disputes",c.claims(),c.disputes());
+                    detail=NationsUiText.royal("claims_disputes",c.claims(),c.disputes());
                     open=() -> { city=c.id(); tab=Tab.CITY; page=offset=0; read(); };
                 } else {
                     DemandEntry d=state.demands().get(i);
@@ -102,7 +111,7 @@ public final class TerritoryScreen extends RoyalScreen {
             int y=top+bodyHeight-CONTROL;
             var prev=addRenderableWidget(new RoyalAction(bounds.left(),y,24,CONTROL,text("back"),RoyalGraphics.Icon.BACK,
                     RoyalAction.Style.ICON,null,() -> turn(-1,total)));
-            var next=addRenderableWidget(new RoyalAction(bounds.right()-24,y,24,CONTROL,RoyalGraphics.text("next_records"),RoyalGraphics.Icon.NEXT,
+            var next=addRenderableWidget(new RoyalAction(bounds.right()-24,y,24,CONTROL,NationsUiText.royal("next_records"),RoyalGraphics.Icon.NEXT,
                     RoyalAction.Style.ICON,null,() -> turn(1,total)));
             availability.add(() -> prev.active=!busy()&&(page>0||offset>0));
             availability.add(() -> next.active=!busy()&&(offset+visible<total||(page+1)*PAGE_SIZE<state.matches()));
@@ -166,7 +175,7 @@ public final class TerritoryScreen extends RoyalScreen {
         if (state.existingDemand()) detail.append("\n").append(message("already_demanded"));
         return detail;
     }
-    private static String date(long millis) { return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z").withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.ofEpochMilli(millis)); }
+    private static String date(long millis) { return UiFormats.timestamp(millis, java.time.ZoneId.systemDefault()); }
     private void turn(int direction,int total) {
         if (direction<0&&offset>0) { offset=Math.max(0,offset-visible); rebuildWidgets(); }
         else if (direction>0&&offset+visible<total) { offset+=visible; rebuildWidgets(); }
@@ -185,7 +194,7 @@ public final class TerritoryScreen extends RoyalScreen {
         if (!failed) { state=reply; city=reply.city(); kingdom=reply.kingdom(); page=reply.page(); dimension=reply.selection().dimension(); x=reply.selection().x(); z=reply.selection().z(); }
         else { state=null; selectedDemand=null; }
         if (reply.success()&&confirmation==null) { demand=null; selectedDemand=null; }
-        feedback=reply.result().isEmpty()?message("preview"):Component.translatable(reply.result()); rebuildWidgets();
+        feedback=reply.result().isEmpty()?Component.empty():Component.translatable(reply.result()); rebuildWidgets();
     }
     public void invalidate() { invalidated=true; confirmation=null; selectedDemand=null; demand=null; state=null; if (minecraft!=null&&minecraft.screen==this) rebuildWidgets(); }
     @Override public void tick() {
@@ -197,14 +206,13 @@ public final class TerritoryScreen extends RoyalScreen {
     }
     @Override public void onClose() {
         if (confirmation!=null) { confirmation=null; read(); return; }
-        if (parent instanceof KingdomManagementScreen menu) menu.refreshOnOpen();
-        else if (parent instanceof PoliticalMapScreen map) map.invalidate();
+        parent.invalidate();
         minecraft.setScreen(parent);
     }
     @Override public Component getNarrationMessage() { return title.copy().append(". ").append(feedback); }
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
         g.fill(0,0,width,height,BACKGROUND);
-        RoyalGraphics.folio(g,font,bounds,title,RoyalGraphics.Icon.LAND,RoyalGraphics.Scene.ATLAS,bounds.contentWidth()-124);
+        RoyalGraphics.folio(g,font,bounds,title,RoyalGraphics.Icon.LAND,RoyalGraphics.Scene.ATLAS,bounds.contentWidth());
         if (table!=null) table.header(g,font);
         else if (state!=null) RoyalGraphics.panel(g,bounds.left()-3,bounds.y()+74,bounds.contentWidth()+6,
                 Math.max(17,bounds.footerY()-CONTROL-GAP-bounds.y()-77));

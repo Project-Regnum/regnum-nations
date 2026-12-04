@@ -64,19 +64,7 @@ public final class AtlasTerritoryScreen extends RoyalScreen {
             var description=message("demand_details",d.claimantName(),d.ownerName(),d.territory().cityName(),KingdomUi.dimension(d.territory().dimension()),d.territory().x(),d.territory().z(),date(d.createdAt()),d.expiresAt()==0?message("never"):Component.literal(date(d.expiresAt()))).copy().append("\n\n").append(message("political_only"));
             addRenderableWidget(paragraph(font,bounds.left(),top,w-GAP,bodyHeight,description));
         } else if (tab==Tab.LOCAL&&state!=null) {
-            int size=Math.clamp(bodyHeight/7,8,20),grid=size*7,detailX=bounds.left()+grid+GAP;
-            for (int i=0;i<state.cells().size();i++) {
-                Cell c=state.cells().get(i); boolean chosen=c.dimension().equals(dimension)&&c.x()==x&&c.z()==z;
-                var glyph=c.disputes()>0?RoyalGraphics.Icon.ALERT:c.city()==null
-                        ?(c.adjacent()?RoyalGraphics.Icon.ADD:RoyalGraphics.Icon.SOCKET)
-                        :Objects.equals(c.city(),state.city())?RoyalGraphics.Icon.CITY
-                        :Objects.equals(c.kingdom(),state.kingdom())&&c.kingdom()!=null?RoyalGraphics.Icon.CROWN:RoyalGraphics.Icon.SHIELD;
-                if (minecraft.player!=null&&minecraft.level!=null&&c.dimension().equals(minecraft.level.dimension().location())
-                        &&c.x()==minecraft.player.chunkPosition().x&&c.z()==minecraft.player.chunkPosition().z) glyph=RoyalGraphics.Icon.CITIZEN;
-                Button tile=addRenderableWidget(new TileButton(bounds.left()+i%7*size,top+i/7*size,size,c,glyph,chosen));
-                availability.add(() -> tile.active=!busy());
-            }
-            addRenderableWidget(paragraph(font,detailX,top,w-grid-GAP*2,bodyHeight,details()));
+            addRenderableWidget(paragraph(font,bounds.left(),top,w-GAP,bodyHeight,details()));
         } else if (state!=null) {
             table=new RoyalTable(bounds.left(),top,w,List.of(NationsUiText.royal("territorial_record"),
                     NationsUiText.royal("record_detail")),23,w/2,w);
@@ -149,17 +137,6 @@ public final class AtlasTerritoryScreen extends RoyalScreen {
         availability.forEach(Runnable::run);
         if (initial) { initial=false; if (dimension==null) current(); read(); }
     }
-    private final class TileButton extends RoyalButton {
-        private final RoyalGraphics.Icon glyph;
-        TileButton(int x,int y,int size,Cell c,RoyalGraphics.Icon glyph,boolean chosen) {
-            super(x,y,size,message("selection",KingdomUi.dimension(c.dimension()),c.x(),c.z(),message(c.city()==null?"wilderness":"city_territory"),c.cityName(),c.kingdomName(),c.foreignEdges(),c.disputes()),b -> select(c),c.disputes()>0?ButtonStyle.DANGER:chosen?ButtonStyle.PRIMARY:ButtonStyle.NORMAL);
-            this.glyph=glyph; setHeight(size); selected(chosen); setTooltip(null);
-        }
-        @Override protected void renderContent(GuiGraphics g,int color,int offset) {
-            int size=Math.min(16,getWidth()-2);
-            RoyalGraphics.icon(g,glyph,getX()+(getWidth()-size)/2+offset,getY()+(getHeight()-size)/2+offset,size);
-        }
-    }
     private boolean standing() { return minecraft.player!=null&&minecraft.level!=null&&minecraft.level.dimension().location().equals(dimension)&&minecraft.player.chunkPosition().x==x&&minecraft.player.chunkPosition().z==z; }
     private void current() { if (minecraft.player!=null&&minecraft.level!=null) { dimension=minecraft.level.dimension().location(); x=minecraft.player.chunkPosition().x; z=minecraft.player.chunkPosition().z; } }
     private void select(Cell c) { dimension=c.dimension(); x=c.x(); z=c.z(); confirmation=null; read(); }
@@ -224,7 +201,5 @@ public final class AtlasTerritoryScreen extends RoyalScreen {
             g.drawCenteredString(font,message("page",page+1,Math.max(1,(state.matches()+PAGE_SIZE-1)/PAGE_SIZE)),bounds.left()+bounds.contentWidth()/2,top+bodyHeight-CONTROL+6,MUTED);
         }
         super.render(g,mx,my,delta);
-        for (var child:children()) if (child instanceof TileButton tile&&tile.isMouseOver(mx,my))
-            tooltip(g,font,font.split(tile.getMessage(),Math.min(220,width-24)),mx,my,6);
     }
 }

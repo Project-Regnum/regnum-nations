@@ -151,7 +151,7 @@ public final class WarfareScreen extends RoyalScreen {
         if (e.state()==State.PREPARING||e.state()==State.ACTIVE) {
             long age=Math.max(0,(System.currentTimeMillis()-received)/1000);
             result.append("\n\n").append(message("window",date(e.readyAt()),date(e.endsAt())))
-                    .append("\n").append(message("timing",Math.max(0,e.readySeconds()-age),Math.max(0,e.remainingSeconds()-age)))
+                    .append("\n").append(message("timing",UiFormats.duration(e.readySeconds()-age),UiFormats.duration(e.remainingSeconds()-age)))
                     .append("\n").append(message("capture",e.progress(),e.captureSeconds(),e.defenseProgress(),e.defenseSeconds()))
                     .append("\n").append(message("obelisk_status",message("obelisk."+e.obelisk())))
                     .append("\n").append(message("participants",e.attackers(),e.defenders())).append("\n").append(Component.literal(e.participants()));
@@ -277,7 +277,7 @@ public final class WarfareScreen extends RoyalScreen {
                     ?focusedCity.equals(e.attacker())||focusedCity.equals(e.defender()):focusedCity.equals(e.city())).findFirst().orElse(null);
         }
         offset=Math.clamp(offset,0,Math.max(0,reply.entries().size()-1));
-        failed=!reply.result().isEmpty()&&!reply.success(); feedback=reply.result().isEmpty()?message("ready"):Component.translatable(reply.result());
+        failed=!reply.result().isEmpty()&&!reply.success(); feedback=reply.result().isEmpty()?Component.empty():Component.translatable(reply.result());
         rebuildWidgets();
     }
     public void invalidate() {
@@ -309,8 +309,8 @@ public final class WarfareScreen extends RoyalScreen {
         if (table!=null) table.header(g,font);
         else if (selected!=null) renderRecord(g);
         long elapsed=Math.max(0,(System.currentTimeMillis()-received)/1000);
-        Component banner=showControl&&!failed?message("timing",Math.max(0,selected.readySeconds()-elapsed),
-                Math.max(0,selected.remainingSeconds()-elapsed)):feedback;
+        Component banner=showControl&&!failed?message("timing",UiFormats.duration(selected.readySeconds()-elapsed),
+                UiFormats.duration(selected.remainingSeconds()-elapsed)):feedback;
         RoyalGraphics.line(g,font,banner,bounds.left(),bounds.y()+64,bounds.contentWidth(),
                 failed?RoyalGraphics.RED:showControl?RoyalGraphics.GOLD:RoyalGraphics.MUTED);
         if (selected==null&&state!=null) g.drawCenteredString(font,message("page",page+1,Math.max(1,(state.matches()+PAGE_SIZE-1)/PAGE_SIZE)),

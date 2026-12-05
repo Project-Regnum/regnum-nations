@@ -36,7 +36,7 @@ def verify(path):
         assert '${version}' not in metadata['version']
         assert set(metadata['license']) == {'CC0-1.0', 'MIT'}
         assert set(metadata['depends']) == {'fabricloader', 'minecraft', 'java', 'fabric-api', 'regnum-ui'}
-        assert metadata['depends']['regnum-ui'] == '0.2.1'
+        assert metadata['depends']['regnum-ui'] == '0.2.3'
         assert not any(name.startswith('assets/regnum-nations/textures/gui/royal/') for name in names)
         require('META-INF/licenses/diorama/LICENSE')
         assert 'Copyright (c) 2026 Dara Adedeji' in jar.read('META-INF/licenses/diorama/LICENSE').decode()

@@ -126,16 +126,21 @@ public final class ClaimService {
 
 	/** Block-action gate shared by build and interaction hooks. Wilderness needs no municipal permission. */
 	public static boolean canAccess(ServerLevel level, Player player, BlockPos pos, CityPermission permission) {
+		return canAccess(level, player == null ? null : player.getUUID(), pos, permission);
+	}
+
+	/** UUID-based gate for attributed entities (e.g., tamed pets, projectiles) whose player owner may be offline. */
+	public static boolean canAccess(ServerLevel level, UUID playerId, BlockPos pos, CityPermission permission) {
 		KingdomSavedData data = KingdomService.get(level.getServer()).data();
 		if (!data.available()) return false;
-		UUID ownerId=data.claimOwner(ClaimPos.at(level.dimension(),pos));
-		Settlement owner=data.settlement(ownerId);
-		return ownerId==null || CityPermissions.allows(data,owner,player==null?null:player.getUUID(),permission);
+		UUID ownerId = data.claimOwner(ClaimPos.at(level.dimension(), pos));
+		Settlement owner = data.settlement(ownerId);
+		return ownerId == null || CityPermissions.allows(data, owner, playerId, permission);
 	}
 
 	/** Unattributed changes have no municipal permission, even when triggered by a member. */
 	public static boolean canChangeTerrain(ServerLevel level, BlockPos pos) {
-		return canAccess(level, null, pos, CityPermission.BUILD);
+		return canAccess(level, (UUID) null, pos, CityPermission.BUILD);
 	}
 
 	/** Machines have no player identity. Only the same current city domain may exchange blocks/fluids. */

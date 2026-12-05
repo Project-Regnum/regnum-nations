@@ -32,7 +32,12 @@
     "TerritorySpongeMixin",
     "TerritoryEnchantmentMixin",
     "TerritoryButtonMixin",
-    "TerritoryBlockSupportMixin"
+    "TerritoryBlockSupportMixin",
+    "TerritoryHangingEntityMixin",
+    "TerritoryItemFrameMixin",
+    "TerritoryVehicleEntityMixin",
+    "TerritoryStatusEffectMixin",
+    "TerritoryHopperMixin"
   ],
   "injectors": {
     "defaultRequire": 1

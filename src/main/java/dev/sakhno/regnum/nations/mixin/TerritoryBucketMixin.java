@@ -27,7 +27,9 @@ public abstract class TerritoryBucketMixin extends Item {
 		// Buckets use an air-use packet, bypassing UseBlockCallback. Cover pickup and pour ray casts.
 		for (ClipContext.Fluid fluid : new ClipContext.Fluid[] {ClipContext.Fluid.SOURCE_ONLY, ClipContext.Fluid.NONE}) {
 			var hit = getPlayerPOVHitResult(level, player, fluid);
-			if (hit.getType() == HitResult.Type.BLOCK && (TerritoryProtection.denied(level, player, hit.getBlockPos(), CityPermission.INTERACT)
+			if (hit.getType() == HitResult.Type.BLOCK && (TerritoryProtection.siegeLocked(level, player, hit.getBlockPos())
+					|| TerritoryProtection.siegeLocked(level, player, hit.getBlockPos().relative(hit.getDirection()))
+					|| TerritoryProtection.denied(level, player, hit.getBlockPos(), CityPermission.INTERACT)
 					|| TerritoryProtection.denied(level, player, hit.getBlockPos().relative(hit.getDirection()), CityPermission.INTERACT))) {
 				cir.setReturnValue(InteractionResultHolder.fail(player.getItemInHand(hand)));
 				return;

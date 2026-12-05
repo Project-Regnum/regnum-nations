@@ -29,7 +29,8 @@
       "dev.sakhno.regnum.nations.kingdom.WarfareTests",
       "dev.sakhno.regnum.nations.kingdom.IntegrationTests",
       "dev.sakhno.regnum.nations.kingdom.HeraldryTests",
-      "dev.sakhno.regnum.nations.kingdom.ReleaseMigrationTests"
+      "dev.sakhno.regnum.nations.kingdom.ReleaseMigrationTests",
+      "dev.sakhno.regnum.nations.kingdom.AlphaHardeningTests"
     ]
   },
   "depends": {

@@ -6,6 +6,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,6 +20,14 @@ public abstract class TerritoryProjectileMixin {
     private void nations$blockImpact(BlockHitResult hit, CallbackInfo ci) {
         Projectile projectile = (Projectile)(Object)this;
         if (!TerritoryProtection.entityAllowed(projectile.level(), projectile, hit.getBlockPos(), CityPermission.INTERACT)) ci.cancel();
+    }
+
+    @Inject(method = "onHit", at = @At("HEAD"), cancellable = true)
+    private void nations$entityImpact(HitResult hit, CallbackInfo ci) {
+        if (hit instanceof EntityHitResult entityHit) {
+            Projectile projectile = (Projectile)(Object)this;
+            if (!TerritoryProtection.projectileEntityAllowed(projectile, entityHit.getEntity())) ci.cancel();
+        }
     }
 
     @Inject(method = "mayInteract", at = @At("HEAD"), cancellable = true)

@@ -317,8 +317,8 @@ public final class WarfareService {
         }
         return block instanceof CityObeliskBlockEntity&&city.id().equals(block.getKingdomId())?"present":"missing";
     }
-    /** Only live server-side presence in the control radius counts. */
-    private Presence sample(ObjectiveRecord r) {
+    /** Only live server-side presence with valid spatial access counts. */
+    private Presence sample(ObjectiveRecord r, boolean accessible) {
         ServerLevel level=level(r); if (level==null) return new Presence(List.of(),List.of(),List.of());
         var nearby=level.getEntitiesOfClass(ServerPlayer.class,new AABB(r.pos()).inflate(WarfareConfig.AREA_RADIUS),p -> p.isAlive()&&!p.isRemoved()&&!p.isSpectator()&&PoliticalSession.allows(p));
         List<ServerPlayer> attackers=new ArrayList<>(),defenders=new ArrayList<>(),viewers=new ArrayList<>();
@@ -327,7 +327,9 @@ public final class WarfareService {
                 var own=data.playerPolity(p.getUUID()); if (own==null) continue;
                 boolean attack=own.id().equals(r.attacker()),defend=own.id().equals(r.defender()); if (!attack&&!defend) continue;
                 viewers.add(p);
-                if (p.isCreative()||p.distanceToSqr(Vec3.atCenterOf(r.pos()))>WarfareConfig.CAPTURE_RADIUS*WarfareConfig.CAPTURE_RADIUS) continue;
+                if (p.isCreative()) continue;
+                boolean eligible=accessible?SiegeZone.canParticipate(level,r.pos(),p):SiegeZone.canParticipatePerimeter(r.pos(),p);
+                if (!eligible) continue;
                 (attack?attackers:defenders).add(p);
             } catch (FoundingException ignored) { /* Ambiguous membership never grants participation. */ }
         }
@@ -345,14 +347,17 @@ public final class WarfareService {
             if (r.state()==State.PREPARING&&now>=r.readyAt()) {
                 r=r.update(State.ACTIVE,r.readyAt(),r.endsAt(),0,r.progress(),0,r.breached()); store(r); notify(r,"active"); KingdomManagementServer.invalidate(kingdoms.server());
             }
-            Presence current=sample(r); presence.put(r.id(),current);
+            ServerLevel level=level(r);
+            boolean accessible=!anchor.equals("present")||level==null||SiegeZone.isObeliskAccessible(level,r.pos());
+            String status=anchor.equals("present")&&!accessible?"obstructed":anchor;
+            Presence current=sample(r,accessible); presence.put(r.id(),current);
             if (anchor.equals("unloaded")&&r.defenseProgress()>0) {
                 r=r.update(r.state(),r.readyAt(),r.endsAt(),0,r.progress(),0,r.breached()); store(r);
             }
             if (r.state()==State.ACTIVE&&original.state()==State.ACTIVE&&anchor.equals("present")) {
                 int progress=r.progress(),defense=0; boolean breached=r.breached();
                 if (!current.attackers().isEmpty()&&current.defenders().isEmpty()) { progress=Math.min(r.captureSeconds(),progress+1); breached=true; }
-                else if (current.attackers().isEmpty()&&!current.defenders().isEmpty()) {
+                else if (current.attackers().isEmpty()&&!current.defenders().isEmpty()&&accessible) {
                     progress=Math.max(0,progress-1); if (breached&&progress==0) defense=Math.min(r.defenseSeconds(),r.defenseProgress()+1);
                 }
                 if (progress!=r.progress()||defense!=r.defenseProgress()||breached!=r.breached()) {
@@ -361,7 +366,7 @@ public final class WarfareService {
                 if (progress>=r.captureSeconds()) { finish(r,State.ATTACKER_VICTORY); continue; }
                 if (defense>=r.defenseSeconds()) { finish(r,State.DEFENDER_VICTORY); continue; }
             }
-            updateBar(r,current,now,anchor);
+            updateBar(r,current,now,status);
         }
     }
     private void updateBar(ObjectiveRecord r,Presence p,long now,String anchor) {
@@ -369,8 +374,10 @@ public final class WarfareService {
         boolean preparing=r.state()==State.PREPARING;
         Component control=!p.attackers().isEmpty()&&!p.defenders().isEmpty()?text("control_contested")
                 :!p.attackers().isEmpty()?text("control_attacker"):!p.defenders().isEmpty()?text("control_defender"):text("control_empty");
+        Component status=preparing||(!anchor.equals("present")&&!anchor.equals("obstructed"))?text("obelisk."+anchor)
+                :anchor.equals("obstructed")?text("obelisk.obstructed").copy().append(" · ").append(control):control;
         bar.setName(text(preparing?"boss_preparation":"boss_active",cityName(r.city()),preparing?seconds(r.readyAt(),now):r.progress(),
-                r.captureSeconds(),preparing||!anchor.equals("present")?text("obelisk."+anchor):control));
+                r.captureSeconds(),status));
         bar.setProgress((float)r.progress()/r.captureSeconds());
         for (var player:List.copyOf(bar.getPlayers())) if (!p.viewers().contains(player)) bar.removePlayer(player);
         for (var player:p.viewers()) bar.addPlayer(player);
@@ -486,7 +493,12 @@ public final class WarfareService {
             try { data.validatePeaceTransfer(data.settlement(r.city()),r.objective()==Objective.LIBERATE_CITY?null:r.attacker(),r.war()); }
             catch (FoundingException error) { transferError=error.translationKey(); }
         }
+        String obeliskStatus=r.completed()?"archived":obelisk(r);
+        if (!r.completed()&&r.siege()&&obeliskStatus.equals("present")) {
+            ServerLevel level=level(r);
+            if (level!=null&&!SiegeZone.isObeliskAccessible(level,r.pos())) obeliskStatus="obstructed";
+        }
         return new Entry(r.id(),r.revision(),r.war(),r.city(),r.attacker(),r.defender(),cityName(r.city()),kingdomName(r.attacker()),kingdomName(r.defender()),r.objective(),r.state(),r.startedAt(),
-                r.siege()?seconds(r.readyAt(),now):0,r.siege()?seconds(r.endsAt(),now):0,r.completedAt(),r.progress(),r.captureSeconds(),r.defenseProgress(),r.defenseSeconds(),r.completed()?"archived":obelisk(r),attackers,defenders,participants,occupied,r.readyAt(),r.endsAt(),transferError,null,false,null);
+                r.siege()?seconds(r.readyAt(),now):0,r.siege()?seconds(r.endsAt(),now):0,r.completedAt(),r.progress(),r.captureSeconds(),r.defenseProgress(),r.defenseSeconds(),obeliskStatus,attackers,defenders,participants,occupied,r.readyAt(),r.endsAt(),transferError,null,false,null);
     }
 }
